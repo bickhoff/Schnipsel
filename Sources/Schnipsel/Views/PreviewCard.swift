@@ -7,6 +7,8 @@ struct PreviewCard: View {
     let item: ClipItem
     let text: String
     let image: NSImage?
+    var lines: [RecognizedLine]? = []
+    var isRecognizing = false
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -44,7 +46,8 @@ struct PreviewCard: View {
     private var content: some View {
         switch item.kind {
         case .image:
-            ImageDetail(image: image, recognizedText: text)
+            ImageDetail(image: image, recognizedText: text, lines: lines, isRecognizing: isRecognizing)
+                .id(item.id)
         case .color:
             ColorDetail(hex: item.text.trimmingCharacters(in: .whitespacesAndNewlines))
         case .files:
@@ -103,12 +106,27 @@ private struct Scrolling<Content: View>: View {
     }
 }
 
-/// Bild mit einmaligem Scan-Strich, darunter der erkannte Text.
+/// Bild mit Scan-Animation: Ein Strahl fährt über das Bild, jede erkannte Zeile leuchtet auf,
+/// sobald er sie erreicht. Danach tritt das Bild zurück und nur der Text bleibt hell, wie bei Live Text.
 private struct ImageDetail: View {
     let image: NSImage?
     let recognizedText: String
+    /// `nil`, solange die Lage der Zeilen noch ermittelt wird.
+    let lines: [RecognizedLine]?
+    let isRecognizing: Bool
 
-    @State private var scan: CGFloat = 0
+    @State private var scanStart: Date?
+    @State private var isDone = false
+    /// In Standbildern gibt es keine Animation, dort gilt sie als abgeschlossen.
+    private var finished: Bool { isDone || isSnapshot }
+    @Environment(\.isSnapshot) private var isSnapshot
+
+    private static let sweep: TimeInterval = 1.2
+    private var hasText: Bool { !recognizedText.isEmpty || isRecognizing }
+    private var shownLines: [String] {
+        if let lines, !lines.isEmpty { return lines.map(\.text) }
+        return recognizedText.split(separator: "\n").map(String.init)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -116,40 +134,125 @@ private struct ImageDetail: View {
                 Image(nsImage: image)
                     .resizable()
                     .scaledToFit()
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay {
-                        if !recognizedText.isEmpty {
+                        if hasText {
                             GeometryReader { geometry in
-                                LinearGradient(colors: [.clear, Color.accentColor.opacity(0.45), .clear],
-                                               startPoint: .top, endPoint: .bottom)
-                                    .frame(height: 50)
-                                    .offset(y: scan * (geometry.size.height + 50) - 50)
-                                    .opacity(scan < 1 ? 1 : 0)
+                                scanOverlay(size: geometry.size)
                             }
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .allowsHitTesting(false)
                         }
                     }
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .onAppear {
-                        scan = 0
-                        withAnimation(.easeInOut(duration: 0.9).delay(0.15)) { scan = 1 }
-                    }
             }
-            if !recognizedText.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    Label("Erkannter Text", systemImage: "text.viewfinder")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                    Scrolling {
-                        Text(recognizedText)
-                            .font(.system(size: 12))
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .frame(maxHeight: 64)
+            if hasText {
+                recognizedTextList
+            }
+        }
+        .onAppear {
+            scanStart = Date()
+        }
+        // Sind die Zeilen da und ist der Strahl durch, endet die Animation.
+        .task(id: lines?.count ?? -1) {
+            guard lines != nil, let scanStart else { return }
+            let remaining = max(0, Self.sweep + 0.15 - Date().timeIntervalSince(scanStart))
+            try? await Task.sleep(for: .seconds(remaining))
+            withAnimation(.smooth(duration: 0.35)) { isDone = true }
+        }
+    }
+
+    private func scanOverlay(size: CGSize) -> some View {
+        TimelineView(.animation(minimumInterval: nil, paused: finished)) { context in
+            let elapsed = scanStart.map { context.date.timeIntervalSince($0) } ?? 0
+            let progress = isSnapshot ? 1.2 : elapsed / Self.sweep
+            // Solange die Zeilen fehlen, fährt der Strahl weiter hin und her.
+            let beam = lines == nil ? progress.truncatingRemainder(dividingBy: 1) : min(progress, 1.1)
+
+            ZStack(alignment: .topLeading) {
+                if finished {
+                    // Bild abdunkeln, die Textzeilen ausgespart.
+                    Color.black.opacity(0.32)
+                        .overlay {
+                            ForEach(Array((lines ?? []).enumerated()), id: \.offset) { _, line in
+                                let rect = frame(of: line, in: size)
+                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    .frame(width: rect.width, height: rect.height)
+                                    .position(x: rect.midX, y: rect.midY)
+                                    .blendMode(.destinationOut)
+                            }
+                        }
+                        .compositingGroup()
+                        .transition(.opacity)
+                }
+
+                ForEach(Array((lines ?? []).enumerated()), id: \.offset) { _, line in
+                    let rect = frame(of: line, in: size)
+                    let isRevealed = progress >= Double(line.box.midY)
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(Color.accentColor.opacity(finished ? 0 : 0.22))
+                        .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .strokeBorder(finished ? Color.white.opacity(0.9) : Color.accentColor, lineWidth: 1.5))
+                        .shadow(color: (finished ? Color.white : Color.accentColor).opacity(0.8), radius: 6)
+                        .frame(width: rect.width, height: rect.height)
+                        .scaleEffect(isRevealed ? 1 : 0.8)
+                        .opacity(isRevealed ? 1 : 0)
+                        .animation(.spring(duration: 0.3, bounce: 0.25), value: isRevealed)
+                        .position(x: rect.midX, y: rect.midY)
+                }
+
+                if !finished && beam < 1.05 {
+                    beamView(at: beam * size.height, width: size.width)
                 }
             }
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+        }
+        .allowsHitTesting(false)
+    }
+
+    /// Heller Strahl mit leuchtender Spur dahinter.
+    private func beamView(at y: CGFloat, width: CGFloat) -> some View {
+        ZStack(alignment: .top) {
+            LinearGradient(colors: [Color.accentColor.opacity(0), Color.accentColor.opacity(0.4)],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: 80)
+                .offset(y: y - 80)
+            Rectangle()
+                .fill(LinearGradient(colors: [.clear, .white, .white, .clear], startPoint: .leading, endPoint: .trailing))
+                .frame(height: 2.5)
+                .shadow(color: .accentColor, radius: 8)
+                .shadow(color: .white, radius: 2)
+                .offset(y: y - 1)
+        }
+        .frame(width: width, alignment: .top)
+    }
+
+    private func frame(of line: RecognizedLine, in size: CGSize) -> CGRect {
+        CGRect(x: line.box.minX * size.width, y: line.box.minY * size.height,
+               width: line.box.width * size.width, height: line.box.height * size.height)
+            .insetBy(dx: -4, dy: -3)
+    }
+
+    private var recognizedTextList: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(finished ? "Erkannter Text · \(shownLines.count) \(shownLines.count == 1 ? "Zeile" : "Zeilen")" : "Text wird erkannt …",
+                  systemImage: "text.viewfinder")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(finished ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
+                .symbolEffect(.pulse, isActive: !finished)
+                .contentTransition(.numericText())
+            Scrolling {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(Array(shownLines.enumerated()), id: \.offset) { index, line in
+                        Text(line)
+                            .font(.system(size: 12))
+                            .textSelection(.enabled)
+                            .opacity(finished ? 1 : 0)
+                            .offset(y: finished ? 0 : 6)
+                            .animation(.smooth(duration: 0.3).delay(Double(min(index, 12)) * 0.05), value: finished)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxHeight: 64)
         }
     }
 }

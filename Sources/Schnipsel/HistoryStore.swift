@@ -8,6 +8,8 @@ import SchnipselCore
 final class HistoryStore {
     /// Angeheftete zuerst, dann neueste zuerst. Nichts wird automatisch gelöscht.
     private(set) var items: [ClipItem] = []
+    /// Bilder (Fingerabdrücke), deren Text gerade erkannt wird.
+    private(set) var recognizing: Set<String> = []
 
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored let storage: HistoryStorage
@@ -16,6 +18,8 @@ final class HistoryStore {
     @ObservationIgnored private let saveQueue = DispatchQueue(label: "schnipsel.save", qos: .utility)
     /// Vorberechnete, gefaltete Suchtexte.
     @ObservationIgnored private var searchKeys: [ClipItem.ID: String] = [:]
+    /// Zeilenlagen für die Vorschau, nur im Speicher.
+    @ObservationIgnored private var lineCache: [String: [RecognizedLine]] = [:]
 
     init(storage: HistoryStorage, persists: Bool) {
         self.storage = storage
@@ -85,6 +89,28 @@ final class HistoryStore {
         history.clear()
         searchKeys = [:]
         commit()
+    }
+
+    func setRecognizing(_ fingerprint: String, _ active: Bool) {
+        if active { recognizing.insert(fingerprint) } else { recognizing.remove(fingerprint) }
+    }
+
+    /// Erkannte Zeilen samt Lage im Bild, für die Scan-Animation der Vorschau.
+    func textLines(for item: ClipItem, _ completion: @escaping @MainActor ([RecognizedLine]) -> Void) {
+        if let cached = lineCache[item.fingerprint] { return completion(cached) }
+        guard item.recognizedText != nil, let url = blobURL(for: item) else { return completion([]) }
+        let fingerprint = item.fingerprint
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let lines = TextRecognizer.recognizeLines(imageAt: url)
+            Task { @MainActor in
+                self?.lineCache[fingerprint] = lines
+                completion(lines)
+            }
+        }
+    }
+
+    func cachedTextLines(for item: ClipItem) -> [RecognizedLine]? {
+        lineCache[item.fingerprint]
     }
 
     func setOCRText(_ text: String, fingerprint: String) {

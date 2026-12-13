@@ -36,6 +36,8 @@ final class PanelModel {
     var previewID: ClipItem.ID?
     var previewText = ""
     var previewImage: NSImage?
+    /// Lage der erkannten Zeilen; `nil`, solange sie noch ermittelt wird.
+    var previewLines: [RecognizedLine]?
     var previewHeight: CGFloat = 340
 
     var contentHeight: CGFloat { Metrics.listHeight(rows: displayed.count) }
@@ -145,7 +147,8 @@ struct HistoryView: View {
             }
             if let item = model.previewItem {
                 // Die Karte wächst aus der gewählten Zeile heraus.
-                PreviewCard(item: item, text: model.previewText, image: model.previewImage)
+                PreviewCard(item: item, text: model.previewText, image: model.previewImage, lines: model.previewLines,
+                            isRecognizing: store.recognizing.contains(item.fingerprint))
                     .transition(.scale(scale: 0.86, anchor: anchor).combined(with: .opacity))
             }
         }
@@ -211,6 +214,7 @@ private struct ClipList: View {
             isSelected: model.selection == slot.index,
             isHovered: model.hovered == slot.index,
             isPasting: isPasting,
+            isRecognizing: store.recognizing.contains(item.fingerprint),
             showsSeparator: separator,
             onPaste: { actions.paste(slot.index) },
             onDelete: { actions.delete(item.id) },

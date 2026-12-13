@@ -34,6 +34,9 @@ enum Snapshot {
                 model.displayed = []
             }),
             ("11-freigabe", .light, { $0.canPaste = false }),
+            ("12-wird-erkannt", .dark, { _ in
+                if let image = items.first(where: { $0.kind == .image }) { store.setRecognizing(image.fingerprint, true) }
+            }),
         ]
         for (name, scheme, configure) in variants {
             let model = PanelModel()
@@ -56,6 +59,9 @@ enum Snapshot {
         let content = store.previewContent(for: model.displayed[index])
         model.previewText = content.text
         model.previewImage = content.image
+        if let url = store.blobURL(for: model.displayed[index]), model.displayed[index].kind == .image {
+            model.previewLines = TextRecognizer.recognizeLines(imageAt: url)
+        }
         model.previewID = id
     }
 

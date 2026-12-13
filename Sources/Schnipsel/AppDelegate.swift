@@ -100,10 +100,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard preferences.recognizesText, item.kind == .image else { return }
         let url = store.blobURL(for: item)
         let fingerprint = item.fingerprint
+        store.setRecognizing(fingerprint, true)
         recognitionQueue.async { [weak self] in
             let text = imageData.map(TextRecognizer.recognize(imageData:)) ?? url.map(TextRecognizer.recognize(imageAt:)) ?? ""
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { self?.store.setOCRText(text, fingerprint: fingerprint) }
+                MainActor.assumeIsolated {
+                    self?.store.setOCRText(text, fingerprint: fingerprint)
+                    self?.store.setRecognizing(fingerprint, false)
+                }
             }
         }
     }

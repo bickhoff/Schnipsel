@@ -485,6 +485,13 @@ final class PanelController: NSObject, NSWindowDelegate {
         let content = store.previewContent(for: item)
         model.previewText = content.text
         model.previewImage = content.image
+        model.previewLines = item.kind == .image ? store.cachedTextLines(for: item) : []
+        if model.previewLines == nil {
+            store.textLines(for: item) { [weak self] lines in
+                guard let self, self.model.previewID == item.id else { return }
+                self.model.previewLines = lines
+            }
+        }
         withAnimation(.smooth(duration: 0.26)) { model.previewID = item.id }
     }
 

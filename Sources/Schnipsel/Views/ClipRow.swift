@@ -10,6 +10,7 @@ struct ClipRow: View {
     let isSelected: Bool
     let isHovered: Bool
     let isPasting: Bool
+    var isRecognizing = false
     let showsSeparator: Bool
     let onPaste: () -> Void
     let onDelete: () -> Void
@@ -21,13 +22,14 @@ struct ClipRow: View {
     var body: some View {
         HStack(spacing: 12) {
             KeyCap(number: index < 9 ? index + 1 : nil, isSelected: isSelected, isPasting: isPasting)
-            Glyph(item: item, thumbnailURL: thumbnailURL, isLifted: isSelected, isPasting: isPasting)
+            Glyph(item: item, thumbnailURL: thumbnailURL, isLifted: isSelected, isPasting: isPasting,
+                  isScanning: isRecognizing)
 
             VStack(alignment: .leading, spacing: 2) {
                 title
                     .lineLimit(1)
                     .truncationMode(item.kind == .files || item.kind == .link ? .middle : .tail)
-                MetaLine(item: item, isPasting: isPasting)
+                MetaLine(item: item, isPasting: isPasting, isRecognizing: isRecognizing)
             }
 
             Spacer(minLength: 8)
@@ -167,6 +169,7 @@ struct Glyph: View {
     let thumbnailURL: URL?
     let isLifted: Bool
     let isPasting: Bool
+    var isScanning = false
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -181,6 +184,7 @@ struct Glyph: View {
             } else {
                 tile
                     .frame(width: 36, height: 36)
+                    .overlay { if isScanning { ScanShimmer() } }
                     .clipShape(shape)
                     .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
             }
@@ -238,9 +242,34 @@ struct Glyph: View {
     }
 }
 
+/// Ein Lichtstreifen fährt immer wieder über das Vorschaubild, solange Text erkannt wird.
+private struct ScanShimmer: View {
+    var body: some View {
+        TimelineView(.animation) { context in
+            let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.1) / 1.1
+            GeometryReader { geometry in
+                ZStack(alignment: .top) {
+                    Color.accentColor.opacity(0.18)
+                    LinearGradient(colors: [Color.accentColor.opacity(0), Color.accentColor.opacity(0.55)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: 14)
+                        .offset(y: phase * (geometry.size.height + 14) - 14)
+                    Rectangle()
+                        .fill(Color.white)
+                        .frame(height: 1.5)
+                        .shadow(color: .accentColor, radius: 3)
+                        .offset(y: phase * (geometry.size.height + 14) - 1)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
 struct MetaLine: View {
     let item: ClipItem
     var isPasting = false
+    var isRecognizing = false
 
     private static let relative: RelativeDateTimeFormatter = {
         let formatter = RelativeDateTimeFormatter()
@@ -251,6 +280,12 @@ struct MetaLine: View {
 
     var body: some View {
         HStack(spacing: 4) {
+            if isRecognizing {
+                Image(systemName: "text.viewfinder")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .symbolEffect(.pulse)
+            }
             if item.isPinned {
                 Image(systemName: "pin.fill")
                     .font(.system(size: 8.5, weight: .semibold))
@@ -274,7 +309,11 @@ struct MetaLine: View {
         case .color: ["Farbe"]
         default: [item.characterCount == 1 ? "1 Zeichen" : "\(item.characterCount.formatted()) Zeichen"]
         }
-        if item.recognizedText != nil { details.append("Text erkannt") }
+        if isRecognizing {
+            details.append("Text wird erkannt …")
+        } else if item.recognizedText != nil {
+            details.append("Text erkannt")
+        }
         return ([item.sourceApp, when].compactMap { $0 } + details).joined(separator: " · ")
     }
 }
