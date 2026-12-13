@@ -51,6 +51,8 @@ final class Preferences {
         }
     }
     var hotKeyFailed = false
+    /// macOS hat das Lesen eines Bildschirmfotos verweigert (geschützter Ordner).
+    var screenshotAccessDenied = false
     var loginItemError: String?
     private(set) var launchesAtLogin = SMAppService.mainApp.status == .enabled
 

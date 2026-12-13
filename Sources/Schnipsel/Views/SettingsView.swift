@@ -77,6 +77,19 @@ struct SettingsView: View {
                 Toggle(isOn: $preferences.importsScreenshots) {
                     Text("Bildschirmfotos übernehmen")
                     Text("Neue Bildschirmfotos erscheinen automatisch im Verlauf, auch wenn sie als Datei gesichert werden.")
+                    if preferences.screenshotAccessDenied {
+                        Text("macOS verweigert den Zugriff auf den Ordner mit deinen Bildschirmfotos.")
+                            .foregroundStyle(.red)
+                    }
+                }
+                if preferences.screenshotAccessDenied {
+                    LabeledContent("Ordnerzugriff fehlt") {
+                        Button("Freigabe öffnen …") {
+                            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders") {
+                                NSWorkspace.shared.open(url)
+                            }
+                        }
+                    }
                 }
                 Toggle(isOn: $preferences.haptics) {
                     Text("Haptisches Feedback")

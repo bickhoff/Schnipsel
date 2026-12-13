@@ -111,13 +111,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func importScreenshot(at url: URL) {
         guard preferences.importsScreenshots, !monitor.isPaused else { return }
         DispatchQueue.global(qos: .utility).async { [weak self] in
-            guard let data = try? Data(contentsOf: url), data.count <= 60_000_000,
-                  var result = Capture.image(data).makeItem() else { return }
+            // Schreibtisch, Dokumente und Downloads sind geschützt: ohne Freigabe schlägt das Lesen fehl.
+            guard let data = try? Data(contentsOf: url) else {
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated { self?.preferences.screenshotAccessDenied = true }
+                }
+                return
+            }
+            guard data.count <= 60_000_000, var result = Capture.image(data).makeItem() else { return }
             result.item.sourceApp = "Bildschirmfoto"
             result.item.sourceBundleID = "com.apple.screenshot.launcher"
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self else { return }
+                    self.preferences.screenshotAccessDenied = false
                     withAnimation(.smooth(duration: 0.3)) {
                         self.store.add(result.item, blob: result.blob)
                     }
