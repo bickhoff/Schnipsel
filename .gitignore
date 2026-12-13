@@ -1,0 +1,14 @@
+# Bauergebnisse
+.build/
+build/
+*.dmg
+
+# Signatur-Material gehört nie ins Repo
+*.p12
+*.pem
+*.key
+*.cer
+
+# macOS
+.DS_Store
+.swiftpm/
