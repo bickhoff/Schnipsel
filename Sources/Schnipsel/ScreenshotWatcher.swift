@@ -6,6 +6,16 @@ import Foundation
 @MainActor
 final class ScreenshotWatcher {
     var onScreenshot: ((URL) -> Void)?
+    /// `false`, wenn macOS den Zugriff auf den Screenshot-Ordner verweigert.
+    var onAccessChange: ((Bool) -> Void)?
+
+    /// Wohin macOS Bildschirmfotos sichert (Standard: Schreibtisch).
+    static var folder: URL {
+        if let path = UserDefaults(suiteName: "com.apple.screencapture")?.string(forKey: "location"), !path.isEmpty {
+            return URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
+        }
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop")
+    }
 
     private var query: NSMetadataQuery?
     private var observers: [NSObjectProtocol] = []
@@ -14,7 +24,28 @@ final class ScreenshotWatcher {
 
     var isRunning: Bool { query != nil }
 
+    /// Spotlight zeigt einer App nur Dateien aus Ordnern, die sie lesen darf. Schreibtisch,
+    /// Dokumente und Downloads sind geschützt – ohne Freigabe blieben Bildschirmfotos dort unsichtbar.
+    /// Deshalb wird der Zugriff zuerst angefragt (macOS fragt nur beim ersten Mal) und die Suche danach neu gestartet.
     func start() {
+        startQuery()
+        let folder = Self.folder
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let allowed = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) != nil
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, self.query != nil else { return }
+                    self.onAccessChange?(allowed)
+                    if allowed {
+                        self.stop()
+                        self.startQuery()
+                    }
+                }
+            }
+        }
+    }
+
+    private func startQuery() {
         guard query == nil else { return }
         let query = NSMetadataQuery()
         // Nur, was ab jetzt entsteht – ältere Bildschirmfotos bleiben, wo sie sind.

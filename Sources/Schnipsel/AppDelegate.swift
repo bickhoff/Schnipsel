@@ -61,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             enabled ? self?.screenshots.start() : self?.screenshots.stop()
         }
         screenshots.onScreenshot = { [weak self] url in self?.importScreenshot(at: url) }
+        screenshots.onAccessChange = { [weak self] allowed in self?.preferences.screenshotAccessDenied = !allowed }
         preferences.onPersistsChange = { [weak self] in self?.store.setPersists($0) }
         preferences.onHotKeyChange = { [weak self] in self?.registerHotKey() }
         hotKey.onPress = { [weak self] in self?.panel.toggle() }
