@@ -147,10 +147,10 @@ func header(title: String, subtitle: String) -> CGFloat {
 }
 
 func footer(_ pageNumber: Int) {
-    let footerY = page.height - 64
+    let footerY = page.height - 88
     NSColor(white: 0.88, alpha: 1).setFill()
     NSRect(x: margin, y: footerY, width: page.width - 2 * margin, height: 0.5).fill()
-    draw(NSAttributedString(string: "Für Macs mit Apple-Chip oder Intel ab macOS 14 Sonoma  ·  Version \(version)\nAlles bleibt auf deinem Mac, nichts wird hochgeladen.",
+    draw(NSAttributedString(string: "Für Macs mit Apple-Chip oder Intel ab macOS 14 Sonoma  ·  Version \(version)\nAlles bleibt auf deinem Mac, nichts wird hochgeladen.\nRequired Notice: Copyright 2026 Benjamin Bickhoff\nLizenz: https://polyformproject.org/licenses/noncommercial/1.0.0",
                             attributes: style(9.5, .regular, muted, lineSpacing: 2)),
          x: margin, y: footerY + 12, width: page.width - 2 * margin - 40)
     let number = NSAttributedString(string: "\(pageNumber) / 2", attributes: style(9.5, .medium, muted))

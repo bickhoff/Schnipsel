@@ -20,6 +20,7 @@ lipo -create -output "$APP/Contents/MacOS/Schnipsel" \
     "$SCRATCH/x86_64/x86_64-apple-macosx/release/Schnipsel"
 strip -x "$APP/Contents/MacOS/Schnipsel"
 cp Resources/Info.plist "$APP/Contents/"
+cp LICENSE.md "$APP/Contents/Resources/"
 
 swift Tools/make_icon.swift build/AppIcon.iconset
 iconutil -c icns build/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"

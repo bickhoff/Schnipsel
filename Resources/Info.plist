@@ -28,5 +28,7 @@
 	<true/>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 Benjamin Bickhoff · PolyForm Noncommercial 1.0.0</string>
 </dict>
 </plist>

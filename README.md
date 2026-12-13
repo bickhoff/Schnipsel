@@ -97,4 +97,14 @@ Gespeichert wird unter `~/Library/Application Support/Schnipsel`, nur für den e
 
 ## Lizenz
 
-MIT – siehe [LICENSE](LICENSE).
+Schnipsel steht unter der [PolyForm Noncommercial License 1.0.0](LICENSE.md).
+
+- **Erlaubt:** den Code lesen, selbst bauen, verändern und für nicht-kommerzielle Zwecke nutzen und weitergeben – privat, im Hobby, in Schulen, Hochschulen und gemeinnützigen Einrichtungen.
+- **Nicht erlaubt:** Schnipsel oder darauf aufbauende Werke zu verkaufen oder kommerziell einzusetzen.
+- Wer es weitergibt, muss die Lizenz und diesen Hinweis mitgeben:
+
+```
+Required Notice: Copyright 2026 Benjamin Bickhoff
+```
+
+Damit ist Schnipsel „source-available“, aber nicht Open Source im Sinne der OSI.
