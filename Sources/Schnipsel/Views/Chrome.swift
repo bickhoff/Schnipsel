@@ -53,6 +53,8 @@ struct Header: View {
                 ClearButton(action: actions.clear)
                     .transition(.blurReplace)
             }
+            IconButton(symbol: "camera", help: "Mit dem iPhone fotografieren oder Dokument scannen",
+                       nudge: .wiggle, action: actions.importFromCamera)
             IconButton(symbol: "gearshape", help: "Einstellungen (⌘,)", nudge: .rotate, action: actions.openSettings)
         }
         .padding(.leading, 20)
@@ -78,6 +80,10 @@ struct Footer: View {
     enum Mode: Equatable {
         case list
         case preview(hasText: Bool)
+        case palette
+        case intelligence(done: Bool)
+        case qr
+        case marked(Int)
     }
 
     let mode: Mode
@@ -91,16 +97,34 @@ struct Footer: View {
                 if count > 0 {
                     Hint(keys: count > 1 ? "1–\(min(count, 9))" : "1", label: canPaste ? "Einfügen" : "Kopieren")
                     Hint(keys: "␣", label: "Vorschau")
-                    Hint(keys: "⌘P", label: "Anheften")
+                    Hint(keys: "⌘K", label: "Aktionen")
                 }
                 Spacer()
                 Hint(keys: "esc", label: "Schließen")
             case .preview(let hasText):
                 Hint(keys: "↩", label: canPaste ? "Einfügen" : "Kopieren")
                 if hasText { Hint(keys: "⌥↩", label: "Als Text") }
-                Hint(keys: "↑↓", label: "Blättern")
+                Hint(keys: "⌘K", label: "Aktionen")
                 Spacer()
                 Hint(keys: "␣", label: "Zurück")
+            case .palette:
+                Hint(keys: "↑↓", label: "Wählen")
+                Hint(keys: "↩", label: "Ausführen")
+                Spacer()
+                Hint(keys: "esc", label: "Zurück")
+            case .intelligence(let done):
+                if done { Hint(keys: "↩", label: canPaste ? "Ergebnis einfügen" : "Ergebnis kopieren") }
+                Spacer()
+                Hint(keys: "esc", label: "Zurück")
+            case .qr:
+                Hint(keys: "⌘⇧A", label: "Per AirDrop")
+                Spacer()
+                Hint(keys: "esc", label: "Zurück")
+            case .marked(let count):
+                Hint(keys: "↩", label: "\(count) als Stapel einfügen")
+                Hint(keys: "⇧↑↓", label: "Markieren")
+                Spacer()
+                Hint(keys: "esc", label: "Aufheben")
             }
         }
         .animation(.smooth(duration: 0.2), value: mode)

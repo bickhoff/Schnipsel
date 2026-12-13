@@ -10,12 +10,12 @@ enum ImageCache {
         return cache
     }()
 
-    static func thumbnail(at url: URL) -> NSImage? {
-        cached("thumb:" + url.path) {
+    static func thumbnail(at url: URL, maxPixel: Int = 160) -> NSImage? {
+        cached("thumb\(maxPixel):" + url.path) {
             let options: [CFString: Any] = [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: 160,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixel,
             ]
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                   let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)

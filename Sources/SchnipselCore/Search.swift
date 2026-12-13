@@ -19,6 +19,8 @@ public struct SearchQuery: Equatable, Sendable {
 
     /// Worin gesucht wird: Inhalt, erkannter Text, Dateinamen und die Quell-App.
     public static func key(for item: ClipItem) -> String {
+        // Gesperrtes ist nur über die App auffindbar, nie über den Inhalt.
+        if item.isLocked { return fold(item.sourceApp ?? "") }
         var parts = [String(item.text.prefix(3000))]
         if let ocr = item.ocrText { parts.append(String(ocr.prefix(2000))) }
         parts += item.filePaths.map { ($0 as NSString).lastPathComponent }

@@ -37,6 +37,24 @@ public struct ClipItem: Identifiable, Codable, Equatable, Sendable {
     public var pinnedAt: Date?
     /// Datei mit der ursprünglichen Formatierung (RTF, HTML), falls die Quelle welche hatte.
     public var formattingName: String?
+    /// Einmalcode, der eingefügt wird (statt des ganzen Textes); der Eintrag verfällt zu `expiresAt`.
+    public var oneTimeCode: String?
+    public var expiresAt: Date?
+    /// Nur mit Touch ID nutzbar.
+    public var locked: Bool?
+    /// Passwort: Der Inhalt liegt im Schlüsselbund, nicht im Verlauf.
+    public var secret: Bool?
+    /// Kam per Handoff von einem anderen Gerät (iPhone, iPad, Mac).
+    public var remote: Bool?
+
+    public var isLocked: Bool { locked == true || secret == true }
+    public var isSecret: Bool { secret == true }
+    public var isRemote: Bool { remote == true }
+
+    /// Ergebnis, falls der Text eine Rechnung ist.
+    public var mathResult: Double? {
+        kind == .text ? MathExpression.evaluate(text) : nil
+    }
 
     public var isPinned: Bool { pinnedAt != nil }
 
@@ -58,6 +76,12 @@ public struct ClipItem: Identifiable, Codable, Equatable, Sendable {
             blobName: isLong ? hash + ".txt" : nil,
             fingerprint: "t:" + hash
         )
+    }
+
+    /// Ein Passwort: Im Eintrag steht nur ein Platzhalter, der Inhalt kommt in den Schlüsselbund.
+    public static func secret(_ text: String) -> ClipItem {
+        ClipItem(kind: .text, text: "", preview: "Passwort", characterCount: text.count,
+                 fingerprint: "s:" + digest(Data(text.utf8)), locked: true, secret: true)
     }
 
     public static func files(_ paths: [String]) -> ClipItem {

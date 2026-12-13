@@ -38,6 +38,7 @@ enum Snapshot {
                 if let image = items.first(where: { $0.kind == .image }) { store.setRecognizing(image.fingerprint, true) }
             }),
         ]
+        renderDashboard(to: folder.appendingPathComponent("13-rueckblick.png"))
         for (name, scheme, configure) in variants {
             let model = PanelModel()
             model.isShown = true
@@ -78,6 +79,32 @@ enum Snapshot {
 
         let renderer = ImageRenderer(content: content)
         renderer.scale = 2
+        guard let image = renderer.cgImage,
+              let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { return }
+        try? png.write(to: url)
+    }
+
+    /// Rückblick mit erfundenen, gleichmäßig verteilten Beispieldaten.
+    private static func renderDashboard(to url: URL) {
+        let usage = UsageStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent("schnipsel-usage-demo"), seed: [])
+        let apps: [(String, String)] = [("Safari", "com.apple.Safari"), ("Mail", "com.apple.mail"), ("Notizen", "com.apple.Notes"),
+                                        ("Terminal", "com.apple.Terminal"), ("Nachrichten", "com.apple.MobileSMS")]
+        let kinds: [ClipKind] = [.text, .text, .link, .code, .image, .text, .color]
+        var events: [UsageEvent] = []
+        for index in 0..<260 {
+            let date = Date().addingTimeInterval(-Double(index * 2341 % (7 * 86_400)))
+            let app = apps[index * 7 % apps.count]
+            events.append(UsageEvent(action: index % 3 == 0 ? .paste : .copy, date: date, kind: kinds[index % kinds.count],
+                                     app: app.0, bundleID: app.1, characters: 120 + index % 300,
+                                     fingerprint: index % 5 == 0 ? "fav" : "x\(index)", preview: "Musterstraße 12, 10115 Berlin"))
+        }
+        usage.replace(with: events.sorted { $0.date < $1.date })
+        let content = DashboardView(usage: usage, showsFinalState: true)
+            .frame(width: 860, height: 900)
+            .environment(\.colorScheme, .light)
+            .environment(\.isSnapshot, true)
+        let renderer = ImageRenderer(content: content)
+        renderer.scale = 1.5
         guard let image = renderer.cgImage,
               let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { return }
         try? png.write(to: url)

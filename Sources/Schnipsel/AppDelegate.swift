@@ -18,6 +18,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var settingsWindow: NSWindow?
     private let recognitionQueue = DispatchQueue(label: "schnipsel.ocr", qos: .utility)
     private let screenshots = ScreenshotWatcher()
+    private var usage: UsageStore!
+    private let statusModel = StatusIconModel()
+    private var expiryWork: DispatchWorkItem?
+    private var dashboardWindow: NSWindow?
+    private var libraryWindow: NSWindow?
+    private var library: ScreenshotLibrary!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let isSandboxed = isDemo || testPasteboard != nil || testDirectory != nil
@@ -35,6 +41,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 .appendingPathComponent("Schnipsel")
         }
         store = HistoryStore(storage: HistoryStorage(directory: directory), persists: preferences.persists)
+        usage = UsageStore(directory: directory, seed: store.items)
+        usage.isEnabled = preferences.tracksUsage
+        library = ScreenshotLibrary(directory: directory)
 
         let pasteboard: NSPasteboard = if let testPasteboard {
             NSPasteboard(name: .init(testPasteboard))
@@ -44,15 +53,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .general
         }
         monitor = ClipboardMonitor(pasteboard: pasteboard)
+        monitor.allowsSecrets = { [weak self] in self?.preferences.capturesPasswords ?? false }
         monitor.onCapture = { [weak self] item, blob, formatting in
-            withAnimation(.smooth(duration: 0.3)) {
-                self?.store.add(item, blob: blob, formatting: formatting)
-            }
-            self?.recognizeText(in: item, imageData: blob)
+            self?.capture(item, blob: blob, formatting: formatting)
         }
 
         panel = PanelController(store: store, preferences: preferences, monitor: monitor)
         panel.openSettings = { [weak self] in self?.showSettings() }
+        panel.usage = usage
+        panel.camera.onImport = { [weak self] pages in self?.importDocument(pages) }
+        preferences.onTracksUsageChange = { [weak self] in self?.usage.isEnabled = $0 }
 
         preferences.onRecognizesTextChange = { [weak self] enabled in
             if enabled { self?.recognizeMissingText() }
@@ -60,7 +70,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         preferences.onImportsScreenshotsChange = { [weak self] enabled in
             enabled ? self?.screenshots.start() : self?.screenshots.stop()
         }
-        screenshots.onScreenshot = { [weak self] url in self?.importScreenshot(at: url) }
+        screenshots.onScreenshot = { [weak self] url in
+            self?.importScreenshot(at: url)
+            self?.library.add(url)
+        }
         screenshots.onAccessChange = { [weak self] allowed in self?.preferences.screenshotAccessDenied = !allowed }
         preferences.onPersistsChange = { [weak self] in self?.store.setPersists($0) }
         preferences.onHotKeyChange = { [weak self] in self?.registerHotKey() }
@@ -77,6 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         registerHotKey()
         recognizeMissingText()
         if preferences.importsScreenshots { screenshots.start() }
+        scheduleExpiry()
 
         // Eine Menüleisten-App ist sonst unsichtbar: beim ersten Start die Einstellungen zeigen.
         if !isSandboxed, !defaults.bool(forKey: "welcomed") {
@@ -87,6 +101,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         store.flush()
+        usage.flush()
+        library.flush()
     }
 
     /// Erneutes Öffnen aus Finder/Spotlight, falls das Menüleistensymbol hinter der Notch liegt.
@@ -101,12 +117,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let url = store.blobURL(for: item)
         let fingerprint = item.fingerprint
         store.setRecognizing(fingerprint, true)
+        statusModel.isRecognizing = true
         recognitionQueue.async { [weak self] in
             let text = imageData.map(TextRecognizer.recognize(imageData:)) ?? url.map(TextRecognizer.recognize(imageAt:)) ?? ""
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     self?.store.setOCRText(text, fingerprint: fingerprint)
                     self?.store.setRecognizing(fingerprint, false)
+                    self?.statusModel.isRecognizing = !(self?.store.recognizing.isEmpty ?? true)
                 }
             }
         }
@@ -139,6 +157,70 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    /// Ein neuer Eintrag aus der Zwischenablage.
+    private func capture(_ item: ClipItem, blob: Data?, formatting: Data?) {
+        var item = item
+        var blob = blob
+        if item.isSecret {
+            // Das Passwort kommt in den Schlüsselbund, nie in den Verlauf.
+            if let blob { SecretStore.save(String(decoding: blob, as: UTF8.self), for: item.fingerprint) }
+            blob = nil
+        } else if item.kind == .text, let code = OneTimeCode.detect(in: item.text) {
+            item.oneTimeCode = code
+            if preferences.expiresCodes { item.expiresAt = Date().addingTimeInterval(120) }
+        }
+        withAnimation(.smooth(duration: 0.3)) {
+            store.add(item, blob: blob, formatting: formatting)
+        }
+        usage.logCopy(item)
+        statusModel.captures += 1
+        if item.expiresAt != nil { scheduleExpiry() }
+        recognizeText(in: item, imageData: blob)
+    }
+
+    /// Entfernt verfallene Einmalcodes und plant den nächsten Termin.
+    private func scheduleExpiry() {
+        expiryWork?.cancel()
+        guard let next = store.removeExpired() else { return }
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                withAnimation(.smooth(duration: 0.3)) { self?.scheduleExpiry() }
+            }
+        }
+        expiryWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(0.5, next.timeIntervalSinceNow + 0.2), execute: work)
+    }
+
+    /// iPhone-Kamera: Seiten erkennen, Bild und Text in den Verlauf.
+    private func importDocument(_ pages: [Data]) {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let texts = pages.map(TextRecognizer.recognize(imageData:))
+            guard var image = Capture.image(pages[0]).makeItem() else { return }
+            image.item.sourceApp = "iPhone-Kamera"
+            image.item.remote = true
+            image.item.ocrText = texts[0]
+            let fullText = texts.filter { !$0.isEmpty }.joined(separator: "\n\n")
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    withAnimation(.smooth(duration: 0.3)) {
+                        self.store.add(image.item, blob: image.blob)
+                    }
+                    var selected = image.item.id
+                    if !fullText.isEmpty {
+                        var text = ClipItem.text(fullText)
+                        text.sourceApp = "iPhone-Kamera"
+                        text.remote = true
+                        withAnimation(.smooth(duration: 0.3)) { self.store.add(text, blob: text.blobName == nil ? nil : Data(fullText.utf8)) }
+                        selected = text.id
+                    }
+                    self.statusModel.captures += 1
+                    self.panel.didImportDocument(selecting: selected)
+                }
+            }
+        }
+    }
+
     private func recognizeMissingText() {
         for item in store.itemsMissingText {
             recognizeText(in: item, imageData: nil)
@@ -153,8 +235,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func makeStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "list.clipboard",
-                                           accessibilityDescription: "Schnipsel")
+        // Lebendiges Symbol: hüpft beim Kopieren, Punkt während der Texterkennung.
+        if let button = statusItem.button {
+            let icon = PassthroughHostingView(rootView: StatusIconView(model: statusModel))
+            icon.frame = button.bounds
+            icon.autoresizingMask = [.width, .height]
+            button.addSubview(icon)
+            button.setAccessibilityLabel("Schnipsel")
+        }
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
@@ -163,6 +251,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         add("Verlauf zeigen    \(preferences.hotKey.display)", #selector(showPanel), to: menu)
+        menu.addItem(.separator())
+        add("Bildschirmfotos …", #selector(showLibrary), to: menu)
+        add("Mit iPhone scannen …", #selector(scanWithPhone), to: menu)
+        add("Rückblick …", #selector(showDashboard), to: menu)
         menu.addItem(.separator())
         add("Aufzeichnung pausieren", #selector(togglePause), to: menu).state = monitor.isPaused ? .on : .off
         add("Verlauf löschen", #selector(clearHistory), to: menu)
@@ -204,16 +296,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func togglePause() {
         monitor.setPaused(!monitor.isPaused)
-        statusItem.button?.appearsDisabled = monitor.isPaused
+        statusModel.isPaused = monitor.isPaused
     }
 
     @objc private func clearHistory() {
         store.clear()
     }
 
+    @objc private func scanWithPhone() {
+        panel.open()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            MainActor.assumeIsolated { self?.panel.startCameraImport() }
+        }
+    }
+
+    @objc func showDashboard() {
+        if dashboardWindow == nil {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: DashboardView(usage: usage)))
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+            window.titlebarAppearsTransparent = true
+            window.title = "Rückblick"
+            window.isReleasedWhenClosed = false
+            window.setContentSize(NSSize(width: 860, height: 760))
+            window.center()
+            dashboardWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        dashboardWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    @objc func showLibrary() {
+        if libraryWindow == nil {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: LibraryView(library: library)))
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+            window.title = "Bildschirmfotos"
+            window.isReleasedWhenClosed = false
+            window.setContentSize(NSSize(width: 1120, height: 760))
+            window.center()
+            libraryWindow = window
+        }
+        library.refresh()
+        NSApp.activate(ignoringOtherApps: true)
+        libraryWindow?.makeKeyAndOrderFront(nil)
+    }
+
     @objc private func showSettings() {
         if settingsWindow == nil {
-            let view = SettingsView(preferences: preferences, store: store) { [weak self] recording in
+            let view = SettingsView(preferences: preferences, store: store,
+                                    openDashboard: { [weak self] in self?.showDashboard() },
+                                    openLibrary: { [weak self] in self?.showLibrary() },
+                                    resetUsage: { [weak self] in self?.usage.reset() }) { [weak self] recording in
                 recording ? self?.hotKey.unregister() : self?.registerHotKey()
             }
             let window = NSWindow(contentViewController: NSHostingController(rootView: view))

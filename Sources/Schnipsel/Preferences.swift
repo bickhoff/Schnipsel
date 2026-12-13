@@ -50,6 +50,21 @@ final class Preferences {
             onRecognizesTextChange?(recognizesText)
         }
     }
+    /// Passwörter aus Passwortmanagern übernehmen (Opt-in). Sie landen im Schlüsselbund und sind gesperrt.
+    var capturesPasswords: Bool {
+        didSet { defaults.set(capturesPasswords, forKey: "capturesPasswords") }
+    }
+    /// Einmalcodes nach zwei Minuten löschen.
+    var expiresCodes: Bool {
+        didSet { defaults.set(expiresCodes, forKey: "expiresCodes") }
+    }
+    /// Kopieren und Einfügen für den Rückblick zählen.
+    var tracksUsage: Bool {
+        didSet {
+            defaults.set(tracksUsage, forKey: "tracksUsage")
+            onTracksUsageChange?(tracksUsage)
+        }
+    }
     var hotKeyFailed = false
     /// macOS hat das Lesen eines Bildschirmfotos verweigert (geschützter Ordner).
     var screenshotAccessDenied = false
@@ -60,6 +75,7 @@ final class Preferences {
     @ObservationIgnored var onHotKeyChange: (() -> Void)?
     @ObservationIgnored var onRecognizesTextChange: ((Bool) -> Void)?
     @ObservationIgnored var onImportsScreenshotsChange: ((Bool) -> Void)?
+    @ObservationIgnored var onTracksUsageChange: ((Bool) -> Void)?
     @ObservationIgnored private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -67,6 +83,7 @@ final class Preferences {
         defaults.register(defaults: [
             "visibleRows": 5, "persists": true, "haptics": true, "recognizesText": true,
             "pastesPlainText": true, "importsScreenshots": true,
+            "capturesPasswords": false, "expiresCodes": true, "tracksUsage": true,
             "position": PanelPosition.caret.rawValue,
         ])
         visibleRows = min(max(defaults.integer(forKey: "visibleRows"), Self.visibleRowsRange.lowerBound),
@@ -77,6 +94,9 @@ final class Preferences {
         recognizesText = defaults.bool(forKey: "recognizesText")
         pastesPlainText = defaults.bool(forKey: "pastesPlainText")
         importsScreenshots = defaults.bool(forKey: "importsScreenshots")
+        capturesPasswords = defaults.bool(forKey: "capturesPasswords")
+        expiresCodes = defaults.bool(forKey: "expiresCodes")
+        tracksUsage = defaults.bool(forKey: "tracksUsage")
         hotKey = defaults.data(forKey: "hotKey")
             .flatMap { try? JSONDecoder().decode(KeyCombo.self, from: $0) } ?? .standard
     }

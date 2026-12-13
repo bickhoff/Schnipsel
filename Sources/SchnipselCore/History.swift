@@ -25,6 +25,7 @@ public struct History: Equatable {
         if let old = duplicates.first {
             item.pinnedAt = item.pinnedAt ?? old.pinnedAt
             item.ocrText = item.ocrText ?? old.ocrText
+            item.locked = item.locked ?? old.locked
         }
         all.removeAll { $0.fingerprint == item.fingerprint }
         all.insert(item, at: 0)
@@ -36,6 +37,11 @@ public struct History: Equatable {
         let removed = all.filter { $0.id == id }
         all.removeAll { $0.id == id }
         return removed
+    }
+
+    public mutating func update(id: ClipItem.ID, _ change: (inout ClipItem) -> Void) {
+        guard let index = all.firstIndex(where: { $0.id == id }) else { return }
+        change(&all[index])
     }
 
     public mutating func togglePin(id: ClipItem.ID) {

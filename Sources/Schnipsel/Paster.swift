@@ -36,6 +36,9 @@ enum Paster {
         _ = AXIsProcessTrustedWithOptions(options)
     }
 
+    /// Kennzeichnet Schnipsels eigene Tastendrücke, damit der Einfüge-Stapel sie nicht mitzählt.
+    static let marker: Int64 = 0x5C4E_1A7E
+
     static func sendPasteKeystroke() {
         let source = CGEventSource(stateID: .combinedSessionState)
         let key = CGKeyCode(kVK_ANSI_V)
@@ -43,6 +46,8 @@ enum Paster {
         let up = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false)
         down?.flags = .maskCommand
         up?.flags = .maskCommand
+        down?.setIntegerValueField(.eventSourceUserData, value: marker)
+        up?.setIntegerValueField(.eventSourceUserData, value: marker)
         down?.post(tap: .cgSessionEventTap)
         up?.post(tap: .cgSessionEventTap)
     }

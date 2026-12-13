@@ -40,13 +40,29 @@ final class PanelModel {
     var previewLines: [RecognizedLine]?
     var previewHeight: CGFloat = 340
 
+    // Werkzeuge
+    /// Für den Einfüge-Stapel markiert, in Reihenfolge.
+    var marked: [ClipItem.ID] = []
+    /// Touch ID wurde in dieser Sitzung bestätigt.
+    var unlocked = false
+    var palette: PaletteState?
+    var ai: AIState?
+    var qrImage: NSImage?
+    /// Kurz eingeblendeter Hinweis, etwa „Motiv wird freigestellt …“.
+    var toast: String?
+    /// Frisch freigestelltes Motiv – die Vorschau zeigt es mit Glanz.
+    var liftedID: ClipItem.ID?
+
+    /// Ein Overlay (Palette, KI, QR) liegt über der Liste.
+    var hasOverlay: Bool { palette != nil || ai != nil || qrImage != nil }
+
     var contentHeight: CGFloat { Metrics.listHeight(rows: displayed.count) }
 
     /// Tatsächlich sichtbare Höhe des Listenbereichs.
     var visibleListHeight: CGFloat {
         if displayed.isEmpty { return Metrics.emptyHeight }
         let list = min(listHeight, contentHeight)
-        return previewID == nil ? list : max(list, previewHeight)
+        return previewID == nil && !hasOverlay ? list : max(list, previewHeight)
     }
 
     var selectedItem: ClipItem? {
@@ -70,6 +86,9 @@ struct PanelActions {
     var openSettings: () -> Void = {}
     var requestPermission: () -> Void = {}
     var dragProvider: (ClipItem) -> NSItemProvider = { _ in NSItemProvider() }
+    var perform: (ClipAction) -> Void = { _ in }
+    var importFromCamera: () -> Void = {}
+    var cameraView: NSView?
 }
 
 struct HistoryView: View {
@@ -117,6 +136,12 @@ struct HistoryView: View {
         VStack(spacing: 0) {
             Header(query: model.query, matches: model.displayed.count, total: model.totalCount,
                    isPaused: model.isPaused, actions: actions)
+                .background(alignment: .topLeading) {
+                    // Unsichtbarer Anker für das iPhone-Kamera-Menü.
+                    if let cameraView = actions.cameraView {
+                        HostedView(view: cameraView).frame(width: 1, height: 1)
+                    }
+                }
             if !model.canPaste {
                 PermissionBanner(action: actions.requestPermission)
             }
@@ -126,15 +151,19 @@ struct HistoryView: View {
     }
 
     private var footerMode: Footer.Mode {
+        if model.palette != nil { return .palette }
+        if let ai = model.ai { if case .done = ai { return .intelligence(done: true) } else { return .intelligence(done: false) } }
+        if model.qrImage != nil { return .qr }
+        if !model.marked.isEmpty { return .marked(model.marked.count) }
         guard let item = model.previewItem else { return .list }
-        return .preview(hasText: item.recognizedText != nil)
+        return .preview(hasText: item.recognizedText != nil || item.mathResult != nil)
     }
 
     private var listArea: some View {
         let height = model.visibleListHeight
         let rowCenter = Metrics.rowTop(model.selection) - model.scrollOffset + Metrics.rowHeight / 2
         let anchor = UnitPoint(x: 0.5, y: min(1, max(0, rowCenter / max(1, height))))
-        let isPreviewing = model.previewID != nil
+        let isPreviewing = model.previewID != nil || model.hasOverlay
 
         return ZStack(alignment: .top) {
             if model.displayed.isEmpty {
@@ -145,11 +174,35 @@ struct HistoryView: View {
                     .opacity(isPreviewing ? 0.18 : 1)
                     .allowsHitTesting(!isPreviewing)
             }
-            if let item = model.previewItem {
+            if let item = model.previewItem, !model.hasOverlay {
                 // Die Karte wächst aus der gewählten Zeile heraus.
                 PreviewCard(item: item, text: model.previewText, image: model.previewImage, lines: model.previewLines,
-                            isRecognizing: store.recognizing.contains(item.fingerprint))
+                            isRecognizing: store.recognizing.contains(item.fingerprint),
+                            isLifted: model.liftedID == item.id, perform: actions.perform)
                     .transition(.scale(scale: 0.86, anchor: anchor).combined(with: .opacity))
+            }
+            if let palette = model.palette {
+                PaletteView(state: palette, perform: actions.perform)
+                    .transition(.scale(scale: 0.92, anchor: anchor).combined(with: .opacity))
+            }
+            if let ai = model.ai, let item = model.selectedItem {
+                IntelligenceCard(state: ai, original: item.text)
+                    .transition(.scale(scale: 0.92, anchor: anchor).combined(with: .opacity))
+            }
+            if let qr = model.qrImage, let item = model.selectedItem {
+                QRCard(image: qr, caption: item.preview)
+                    .transition(.scale(scale: 0.92, anchor: anchor).combined(with: .opacity))
+            }
+            if let toast = model.toast {
+                Label(toast, systemImage: "sparkles")
+                    .font(.system(size: 12, weight: .semibold))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Capsule().fill(.ultraThickMaterial))
+                    .shadow(color: .black.opacity(0.15), radius: 8, y: 3)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, 10)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .frame(height: height, alignment: .top)
@@ -215,6 +268,8 @@ private struct ClipList: View {
             isHovered: model.hovered == slot.index,
             isPasting: isPasting,
             isRecognizing: store.recognizing.contains(item.fingerprint),
+            markOrder: model.marked.firstIndex(of: item.id).map { $0 + 1 },
+            isUnlocked: model.unlocked,
             showsSeparator: separator,
             onPaste: { actions.paste(slot.index) },
             onDelete: { actions.delete(item.id) },
@@ -298,4 +353,11 @@ private struct Dissolve: ViewModifier {
             .scaleEffect(1 - amount * 0.08)
             .blur(radius: amount * 8)
     }
+}
+
+/// Bindet eine vorhandene AppKit-Ansicht ein (für das iPhone-Kamera-Menü).
+struct HostedView: NSViewRepresentable {
+    let view: NSView
+    func makeNSView(context: Context) -> NSView { view }
+    func updateNSView(_ nsView: NSView, context: Context) {}
 }

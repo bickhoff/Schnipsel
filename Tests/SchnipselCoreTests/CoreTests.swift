@@ -193,3 +193,57 @@ private func withPasteboard(_ body: (NSPasteboard) throws -> Void) rethrows {
     #expect(items.first?.isPinned == false)
     #expect(items.first?.ocrText == nil)
 }
+
+
+@Test func detectsOneTimeCodes() {
+    #expect(OneTimeCode.detect(in: "482913") == "482913")
+    #expect(OneTimeCode.detect(in: "482 913") == "482913")
+    #expect(OneTimeCode.detect(in: "Dein Bestätigungscode lautet 7351. Gib ihn nicht weiter.") == "7351")
+    #expect(OneTimeCode.detect(in: "Your verification code is 120-334") == "120334")
+    #expect(OneTimeCode.detect(in: "Treffen um 1400 im Büro") == nil)
+    #expect(OneTimeCode.detect(in: "Rechnung 2026 über 1.240,00 €") == nil)
+}
+
+@Test func calculatesSafely() {
+    #expect(MathExpression.evaluate("12 × 7,5 + 3") == 93)
+    #expect(MathExpression.evaluate("(2+3)*4") == 20)
+    #expect(MathExpression.evaluate("2^10") == 1024)
+    #expect(MathExpression.evaluate("200 * 15%") == 30)
+    #expect(MathExpression.evaluate("1.234,5 + 0,5") == 1235)
+    #expect(MathExpression.evaluate("10 / 0") == nil)
+    #expect(MathExpression.evaluate("-5") == nil)
+    #expect(MathExpression.evaluate("Hallo 2+2") == nil)
+    #expect(MathExpression.format(93.5, locale: Locale(identifier: "de_DE")) == "93,5")
+}
+
+@Test func detectsDatesPhonesAndLinks() {
+    let found = DetectedData.detect(in: "Ruf mich an: +49 30 1234567, Infos unter https://example.com")
+    #expect(found.contains { if case .phone = $0.kind { return true } else { return false } })
+    #expect(found.contains { if case .link = $0.kind { return true } else { return false } })
+}
+
+@Test func secretsNeverEnterTheHistory() throws {
+    let result = try #require(Capture.secret("geheim123").makeItem())
+    #expect(result.item.isSecret && result.item.isLocked)
+    #expect(result.item.text.isEmpty)
+    #expect(!SearchQuery.key(for: result.item).contains("geheim"))
+}
+
+@Test func insightsSummarizeUsage() {
+    let calendar = Calendar(identifier: .gregorian)
+    let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 14, hour: 15))!
+    var events: [UsageEvent] = []
+    for day in 0..<3 {
+        let date = calendar.date(byAdding: .day, value: -day, to: now)!
+        events.append(UsageEvent(action: .copy, date: date, kind: .text, app: "Safari", bundleID: nil, characters: 100))
+        events.append(UsageEvent(action: .paste, date: date, kind: .text, app: "Mail", bundleID: nil, characters: 400,
+                                 fingerprint: "f", preview: "Adresse"))
+    }
+    let insights = Insights(events: events, days: 7, now: now, calendar: calendar)
+    #expect(insights.copies == 3 && insights.pastes == 3)
+    #expect(insights.streak == 3)
+    #expect(insights.sources.first?.name == "Safari")
+    #expect(insights.savedMinutes == 6)
+    #expect(insights.favorite?.count == 3)
+    #expect(insights.busiestHour == 15)
+}

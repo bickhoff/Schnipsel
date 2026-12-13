@@ -6,6 +6,8 @@ public enum Capture: Equatable, Sendable {
     case text(String, formatting: [String: Data] = [:])
     case files([String])
     case image(Data)
+    /// Als vertraulich markiert (Passwortmanager) – nur, wenn das ausdrücklich erlaubt ist.
+    case secret(String)
 
     /// Diese Formatierungen werden mitgespeichert, damit man wahlweise formatiert einfügen kann.
     public static let formattingTypes: [NSPasteboard.PasteboardType] = [.rtf, .html]
@@ -25,6 +27,9 @@ public enum Capture: Equatable, Sendable {
             return (item, item.blobName == nil ? nil : Data(text.utf8), stored)
         case .files(let paths):
             return (.files(paths), nil, nil)
+        case .secret(let text):
+            // `blob` trägt hier das Passwort – es wird nie in den Verlauf geschrieben, sondern in den Schlüsselbund.
+            return (.secret(text), Data(text.utf8), nil)
         case .image(let data):
             guard let bitmap = NSBitmapImageRep(data: data) else { return nil }
             let isPNG = data.starts(with: [0x89, 0x50, 0x4E, 0x47])
@@ -44,12 +49,28 @@ public enum PasteboardReader {
         "com.agilebits.onepassword",
     ]
 
+    /// Passwortmanager kennzeichnen Passwörter so.
+    public static let concealedTypes: Set<String> = ["org.nspasteboard.ConcealedType", "com.agilebits.onepassword"]
+
     static let maxTextBytes = 5_000_000
     static let maxImageBytes = 60_000_000
 
-    public static func read(_ pasteboard: NSPasteboard) -> Capture? {
+    /// Per Handoff (Universelle Zwischenablage) von einem anderen Gerät.
+    public static func isRemote(_ pasteboard: NSPasteboard) -> Bool {
+        (pasteboard.types ?? []).contains { $0.rawValue == "com.apple.is-remote-clipboard" }
+    }
+
+    /// `allowsSecrets`: Passwörter übernehmen statt übergehen (Einstellung, standardmäßig aus).
+    public static func read(_ pasteboard: NSPasteboard, allowsSecrets: Bool = false) -> Capture? {
         let types = pasteboard.types ?? []
-        guard !types.contains(where: { privateTypes.contains($0.rawValue) }) else { return nil }
+        let rawTypes = Set(types.map(\.rawValue))
+        if allowsSecrets, !rawTypes.isDisjoint(with: concealedTypes),
+           rawTypes.isDisjoint(with: privateTypes.subtracting(concealedTypes)) {
+            guard let text = pasteboard.string(forType: .string), text.contains(where: { !$0.isWhitespace }),
+                  text.utf8.count <= 10_000 else { return nil }
+            return .secret(text)
+        }
+        guard rawTypes.isDisjoint(with: privateTypes) else { return nil }
 
         // Dateien zuerst: Der Finder legt zusätzlich Namen und Icon ab.
         if types.contains(.fileURL),
@@ -127,9 +148,15 @@ public enum PasteboardWriter {
         }
     }
 
+    /// `concealed`: als vertraulich markieren, damit andere Verlaufs-Apps es übergehen.
     @discardableResult
-    public static func writeText(_ text: String, to pasteboard: NSPasteboard) -> Bool {
+    public static func writeText(_ text: String, concealed: Bool = false, to pasteboard: NSPasteboard) -> Bool {
         pasteboard.clearContents()
+        if concealed {
+            let marker = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+            pasteboard.declareTypes([.string, marker], owner: nil)
+            pasteboard.setString("", forType: marker)
+        }
         return pasteboard.setString(text, forType: .string)
     }
 }

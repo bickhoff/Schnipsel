@@ -4,7 +4,7 @@ import SchnipselCore
 import SwiftUI
 
 /// Nimmt Tastatureingaben an, ohne die aktive App in den Hintergrund zu schieben.
-private final class FloatingPanel: NSPanel {
+final class FloatingPanel: NSPanel {
     /// Aus, wenn Schnipsel über Spotlight & Co. liegt: die sollen den Fokus behalten.
     var allowsKey = true
     override var canBecomeKey: Bool { allowsKey }
@@ -20,22 +20,28 @@ private final class PanelHostingView<Content: View>: NSHostingView<Content> {
 final class PanelController: NSObject, NSWindowDelegate {
     let model = PanelModel()
 
-    private let store: HistoryStore
-    private let preferences: Preferences
-    private let monitor: ClipboardMonitor
-    private let panel: FloatingPanel
-    private let keyTap = KeyTap()
-    private var keyMonitor: Any?
-    private var scrollMonitor: Any?
-    private var outsideClickMonitor: Any?
-    private var pointerAtOpen = NSPoint.zero
-    private var lastPointer: CGPoint?
-    private var scrollIdle: DispatchWorkItem?
+    let store: HistoryStore
+    let preferences: Preferences
+    let monitor: ClipboardMonitor
+    let panel: FloatingPanel
+    let keyTap = KeyTap()
+    var keyMonitor: Any?
+    var scrollMonitor: Any?
+    var outsideClickMonitor: Any?
+    var pointerAtOpen = NSPoint.zero
+    var lastPointer: CGPoint?
+    var scrollIdle: DispatchWorkItem?
     /// Verhindert, dass ein altes Ausblenden ein neu geöffnetes Panel schließt.
-    private var generation = 0
+    var generation = 0
     /// Tasten kommen über `KeyTap`, das Panel wird nicht Schlüsselfenster.
-    private var isKeyless = false
+    var isKeyless = false
     private(set) var isOpen = false
+
+    let camera = CameraImporter()
+    let stack = PasteStack()
+    var usage: UsageStore?
+    /// Touch ID läuft: das Panel darf dabei nicht schließen.
+    var isAuthenticating = false
 
     var openSettings: () -> Void = {}
     /// Im Demo-Modus bleibt das Panel auch ohne Fokus offen.
@@ -61,7 +67,13 @@ final class PanelController: NSObject, NSWindowDelegate {
         panel.delegate = self
 
         var actions = PanelActions()
-        actions.paste = { [weak self] in self?.paste(at: $0) }
+        actions.paste = { [weak self] index in
+            // ⌘-Klick markiert für den Einfüge-Stapel.
+            if NSEvent.modifierFlags.contains(.command) { self?.toggleMark(index) } else { self?.paste(at: index) }
+        }
+        actions.perform = { [weak self] in self?.perform($0) }
+        actions.importFromCamera = { [weak self] in self?.startCameraImport() }
+        actions.cameraView = camera.view
         actions.delete = { [weak self] in self?.delete($0) }
         actions.togglePin = { [weak self] in self?.togglePin($0) }
         actions.hover = { [weak self] in self?.hover($0) }
@@ -80,6 +92,11 @@ final class PanelController: NSObject, NSWindowDelegate {
         host.sizingOptions = []
         panel.contentView = host
 
+        stack.write = { [weak self] item in self?.write(item, asText: false, invertFormatting: false) ?? false }
+        stack.onPasted = { [weak self] item in
+            self?.monitor.ignoreCurrentContent()
+            self?.usage?.logPaste(item, characters: item.characterCount)
+        }
         keyTap.handler = { [weak self] event in
             MainActor.assumeIsolated { self?.handle(event) ?? false }
         }
@@ -112,6 +129,13 @@ final class PanelController: NSObject, NSWindowDelegate {
         model.pointerX = nil
         model.previewID = nil
         model.scrollOffset = 0
+        model.marked = []
+        model.unlocked = false
+        model.palette = nil
+        model.ai = nil
+        model.qrImage = nil
+        model.toast = nil
+        model.liftedID = nil
         model.canPaste = Paster.isAllowed
         model.isPaused = monitor.isPaused
         refresh(keepSelection: false)
@@ -176,10 +200,10 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     func windowDidResignKey(_ notification: Notification) {
-        if !staysOpen && !isKeyless { close() }
+        if !staysOpen && !isKeyless && !isAuthenticating && !camera.isWaiting { close() }
     }
 
-    private func removeMonitors() {
+    func removeMonitors() {
         keyTap.stop()
         for monitor in [keyMonitor, scrollMonitor, outsideClickMonitor].compactMap({ $0 }) {
             NSEvent.removeMonitor(monitor)
@@ -192,7 +216,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     // MARK: - Inhalt und Größe
 
     /// Liste neu filtern; die Auswahl bleibt möglichst auf demselben Eintrag.
-    private func refresh(keepSelection: Bool = true) {
+    func refresh(keepSelection: Bool = true) {
         let selectedID = keepSelection ? model.selectedItem?.id : nil
         model.displayed = store.filtered(SearchQuery(model.query))
         model.totalCount = store.items.count
@@ -207,12 +231,12 @@ final class PanelController: NSObject, NSWindowDelegate {
         clampScroll()
     }
 
-    private func clampScroll() {
+    func clampScroll() {
         let limit = max(0, model.contentHeight - model.visibleListHeight)
         if model.scrollOffset > limit { model.scrollOffset = limit }
     }
 
-    private func place(on screen: NSScreen, caret: NSRect?) {
+    func place(on screen: NSScreen, caret: NSRect?) {
         let area = screen.visibleFrame.insetBy(dx: 8, dy: 8)
         let chrome = Metrics.chromeHeight(banner: !model.canPaste)
         let baseList = Metrics.listHeight(rows: preferences.visibleRows)
@@ -267,7 +291,7 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     /// Zuerst wächst die Liste bis zur maximalen Höhe, danach scrollt sie.
     /// Zurück nach oben schrumpft sie während der Geste wieder auf die Startgröße.
-    private func handleScroll(_ event: NSEvent) -> Bool {
+    func handleScroll(_ event: NSEvent) -> Bool {
         guard model.previewID == nil, !model.displayed.isEmpty else { return false }
         let precise = event.hasPreciseScrollingDeltas
         let delta = event.scrollingDeltaY * (precise ? 1 : Metrics.rowStep)
@@ -309,7 +333,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     /// Nach der Geste rastet die Höhe auf ganze Zeilen ein.
-    private func snapListHeight() {
+    func snapListHeight() {
         let rows = ((model.listHeight - 2 * Metrics.listPadding + Metrics.rowSpacing) / Metrics.rowStep).rounded()
         let snapped = min(max(Metrics.listHeight(rows: max(1, Int(rows))), model.baseListHeight), model.maxListHeight)
         guard abs(snapped - model.listHeight) > 0.5 else { return }
@@ -319,7 +343,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         }
     }
 
-    private func markScrolling() {
+    func markScrolling() {
         if !model.isScrolling { model.isScrolling = true }
         scrollIdle?.cancel()
         let work = DispatchWorkItem { [weak self] in
@@ -330,7 +354,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     /// Hält die Auswahl sichtbar: erst wachsen, dann scrollen.
-    private func ensureVisible() {
+    func ensureVisible() {
         let top = Metrics.rowTop(model.selection) - Metrics.listPadding
         let bottom = Metrics.rowTop(model.selection) + Metrics.rowHeight + Metrics.listPadding
         var height = min(model.listHeight, model.contentHeight)
@@ -354,7 +378,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         }
     }
 
-    private func index(atY y: CGFloat) -> Int? {
+    func index(atY y: CGFloat) -> Int? {
         let index = Int(((y + model.scrollOffset - Metrics.listPadding) / Metrics.rowStep).rounded(.down))
         return model.displayed.indices.contains(index) ? index : nil
     }
@@ -363,24 +387,20 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     /// `asText`: bei Bildern den erkannten Text einfügen.
     /// `invertFormatting`: ⇧ gehalten, also anders als in den Einstellungen gewählt.
-    private func paste(at index: Int, asText: Bool = false, invertFormatting: Bool = false) {
+    func paste(at index: Int, asText: Bool = false, invertFormatting: Bool = false) {
         guard model.pastingID == nil, model.displayed.indices.contains(index) else { return }
         let item = model.displayed[index]
-        let keepsFormatting = preferences.pastesPlainText == invertFormatting
-        let written: Bool
-        if asText, let text = item.recognizedText {
-            written = PasteboardWriter.writeText(text, to: monitor.pasteboard)
-        } else {
-            written = PasteboardWriter.write(item, blobURL: store.blobURL(for: item),
-                                             formattingURL: keepsFormatting ? store.formattingURL(for: item) : nil,
-                                             to: monitor.pasteboard)
+        // Gesperrtes erst nach Touch ID.
+        if item.isLocked && !model.unlocked {
+            return unlock { [weak self] in self?.paste(at: index, asText: asText, invertFormatting: invertFormatting) }
         }
-        guard written else {
+        guard write(item, asText: asText, invertFormatting: invertFormatting) else {
             NSSound.beep()
             return
         }
         monitor.ignoreCurrentContent()
         haptic(.levelChange)
+        usage?.logPaste(item, characters: item.characterCount)
 
         // Die Linse fließt zur Zeile und füllt sich mit der Akzentfarbe,
         // dann blendet das Panel aus und es wird eingefügt.
@@ -400,24 +420,24 @@ final class PanelController: NSObject, NSWindowDelegate {
         }
     }
 
-    private func delete(_ id: ClipItem.ID) {
+    func delete(_ id: ClipItem.ID) {
         withAnimation(.smooth(duration: 0.3)) {
             store.remove(id: id)
         }
     }
 
-    private func deleteSelected() {
+    func deleteSelected() {
         if let item = model.selectedItem { delete(item.id) }
     }
 
-    private func clear() {
+    func clear() {
         withAnimation(.smooth(duration: 0.32)) {
             store.clear()
             model.scrollOffset = 0
         }
     }
 
-    private func togglePin(_ id: ClipItem.ID) {
+    func togglePin(_ id: ClipItem.ID) {
         withAnimation(.smooth(duration: 0.32)) {
             store.togglePin(id: id)
             if let index = model.displayed.firstIndex(where: { $0.id == id }) {
@@ -428,7 +448,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         haptic(.generic)
     }
 
-    private func hover(_ point: CGPoint?) {
+    func hover(_ point: CGPoint?) {
         lastPointer = point
         guard model.pastingID == nil else { return }
         guard let point else {
@@ -445,12 +465,12 @@ final class PanelController: NSObject, NSWindowDelegate {
         if let index, model.previewID == nil, model.selection != index { select(index) }
     }
 
-    private func select(_ index: Int) {
+    func select(_ index: Int) {
         model.selection = index
         haptic(.alignment)
     }
 
-    private func move(by offset: Int) {
+    func move(by offset: Int) {
         let count = model.displayed.count
         guard count > 0 else { return }
         // Die Tastatur übernimmt: Knöpfe ausblenden, ↩-Hinweis zeigen.
@@ -462,7 +482,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         }
     }
 
-    private func setQuery(_ query: String) {
+    func setQuery(_ query: String) {
         model.query = query
         model.scrollOffset = 0
         model.previewID = nil
@@ -471,17 +491,20 @@ final class PanelController: NSObject, NSWindowDelegate {
         }
     }
 
-    private func togglePreview() {
+    func togglePreview() {
         if model.previewID != nil {
             withAnimation(.smooth(duration: 0.24)) { model.previewID = nil }
             clampScroll()
         } else if let item = model.selectedItem {
+            if item.isLocked && !model.unlocked {
+                return unlock { [weak self] in self?.togglePreview() }
+            }
             ensureVisible()
             showPreview(of: item)
         }
     }
 
-    private func showPreview(of item: ClipItem) {
+    func showPreview(of item: ClipItem) {
         let content = store.previewContent(for: item)
         model.previewText = content.text
         model.previewImage = content.image
@@ -495,7 +518,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         withAnimation(.smooth(duration: 0.26)) { model.previewID = item.id }
     }
 
-    private func haptic(_ pattern: NSHapticFeedbackManager.FeedbackPattern) {
+    func haptic(_ pattern: NSHapticFeedbackManager.FeedbackPattern) {
         guard preferences.haptics else { return }
         NSHapticFeedbackManager.defaultPerformer.perform(pattern, performanceTime: .now)
     }
@@ -503,25 +526,33 @@ final class PanelController: NSObject, NSWindowDelegate {
     // MARK: - Tastatur
 
     /// Über Tastencodes, damit 1–9 auf jedem Tastaturlayout und auch mit gehaltenem ⌘ gehen.
-    private static let digitKeys: [Int] = [
+    static let digitKeys: [Int] = [
         kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5,
         kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9,
     ]
-    private static let keypadKeys: [Int] = [
+    static let keypadKeys: [Int] = [
         kVK_ANSI_Keypad1, kVK_ANSI_Keypad2, kVK_ANSI_Keypad3, kVK_ANSI_Keypad4, kVK_ANSI_Keypad5,
         kVK_ANSI_Keypad6, kVK_ANSI_Keypad7, kVK_ANSI_Keypad8, kVK_ANSI_Keypad9,
     ]
 
-    private func handle(_ event: NSEvent) -> Bool {
+    func handle(_ event: NSEvent) -> Bool {
         let code = Int(event.keyCode)
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let command = flags.contains(.command)
         let option = flags.contains(.option)
 
+        // Palette, KI-Ergebnis und QR-Code fangen Tasten zuerst ab.
+        if let handled = handleOverlay(event) { return handled }
+
         // Das eigene Tastenkürzel übernimmt das System: es schließt das Panel wieder.
         if let combo = KeyCombo(event: event), combo.keyCode == preferences.hotKey.keyCode,
            combo.modifiers == preferences.hotKey.modifiers {
             return false
+        }
+        // ⇧↑ / ⇧↓ markieren für den Einfüge-Stapel.
+        if flags.contains(.shift), code == kVK_UpArrow || code == kVK_DownArrow {
+            extendMark(by: code == kVK_DownArrow ? 1 : -1)
+            return true
         }
         if let index = Self.digitKeys.firstIndex(of: code) ?? Self.keypadKeys.firstIndex(of: code) {
             if !event.isARepeat { paste(at: index, asText: option, invertFormatting: flags.contains(.shift)) }
@@ -530,7 +561,9 @@ final class PanelController: NSObject, NSWindowDelegate {
 
         switch code {
         case kVK_Escape:
-            if model.previewID != nil {
+            if !model.marked.isEmpty {
+                withAnimation(.smooth(duration: 0.2)) { model.marked = [] }
+            } else if model.previewID != nil {
                 togglePreview()
             } else if !model.query.isEmpty {
                 setQuery("")
@@ -539,7 +572,11 @@ final class PanelController: NSObject, NSWindowDelegate {
             }
             return true
         case kVK_Return, kVK_ANSI_KeypadEnter:
-            paste(at: model.selection, asText: option, invertFormatting: flags.contains(.shift))
+            if !model.marked.isEmpty {
+                startStack()
+            } else {
+                paste(at: model.selection, asText: option, invertFormatting: flags.contains(.shift))
+            }
             return true
         case kVK_DownArrow:
             move(by: 1)
@@ -582,6 +619,16 @@ final class PanelController: NSObject, NSWindowDelegate {
                 close()
             case "p":
                 if let item = model.selectedItem { togglePin(item.id) }
+            case "k":
+                openPalette()
+            case "l":
+                toggleLock()
+            case "f":
+                liftSubject()
+            case "j":
+                showQRCode()
+            case "a" where flags.contains(.shift):
+                sendViaAirDrop()
             default:
                 return false
             }

@@ -72,6 +72,30 @@ let features: [(String, String, String)] = [
      "Neue Screenshots erscheinen automatisch im Verlauf – auch die, die als Datei gesichert werden."),
 ]
 
+/// Seite 3: Werkzeuge.
+let tools: [(String, String, String)] = [
+    ("command", "Aktionen mit ⌘K",
+     "Für jeden Eintrag: korrigieren, zusammenfassen, umformulieren oder übersetzen mit Apple Intelligence – lokal."),
+    ("person.crop.rectangle", "Motiv freistellen",
+     "⌘F in der Bildvorschau löst Person, Tier oder Gegenstand vom Hintergrund."),
+    ("square.stack.3d.up", "Einfüge-Stapel",
+     "Mehrere Einträge mit ⇧↑↓ markieren, dann fügt jedes ⌘V den nächsten ein – ideal für Formulare."),
+    ("qrcode", "Aufs iPhone",
+     "⌘J zeigt einen QR-Code zum Abfotografieren, ⌘⇧A schickt den Eintrag per AirDrop."),
+    ("timer", "Einmalcodes",
+     "Bestätigungscodes erscheinen groß mit Countdown und löschen sich nach zwei Minuten selbst."),
+    ("lock", "Touch ID",
+     "⌘L sperrt Einträge. Passwörter (Opt-in) liegen im Schlüsselbund und brauchen immer Touch ID."),
+    ("camera", "iPhone-Kamera",
+     "Kamera-Knopf im Verlauf: Dokument mit dem iPhone scannen – der Text landet sofort im Verlauf."),
+    ("photo.on.rectangle.angled", "Bildschirmfotos",
+     "Eigene Ansicht in der Menüleiste: alle Screenshots nach Thema sortiert, durchsuchbar nach Text und Inhalt."),
+    ("calendar.badge.plus", "Erkannte Daten",
+     "Termine, Adressen, Telefonnummern und Rechnungen werden erkannt – ein Klick legt den Termin an."),
+    ("chart.bar", "Rückblick",
+     "Dein persönliches Dashboard: wie viel du kopierst, woher, wann – und wie viel Tippzeit du sparst."),
+]
+
 let shortcuts: [(String, String)] = [
     ("⌘1", "Verlauf öffnen und schließen"),
     ("1 – 9", "Eintrag einfügen"),
@@ -154,7 +178,7 @@ func footer(_ pageNumber: Int) {
     draw(NSAttributedString(string: "Für Macs mit Apple-Chip oder Intel ab macOS 14 Sonoma  ·  Version \(version)\nAlles bleibt auf deinem Mac, nichts wird hochgeladen.\nRequired Notice: Copyright 2026 Benjamin Bickhoff\nLizenz: https://polyformproject.org/licenses/noncommercial/1.0.0",
                             attributes: style(9.5, .regular, muted, lineSpacing: 2)),
          x: margin, y: footerY + 12, width: page.width - 2 * margin - 40)
-    let number = NSAttributedString(string: "\(pageNumber) / 2", attributes: style(9.5, .medium, muted))
+    let number = NSAttributedString(string: "\(pageNumber) / 3", attributes: style(9.5, .medium, muted))
     number.draw(at: NSPoint(x: page.width - margin - number.size().width, y: footerY + 12))
 }
 
@@ -257,5 +281,31 @@ for (index, (keys, action)) in shortcuts.enumerated() {
         .draw(at: NSPoint(x: x + 84, y: rowY + 2))
 }
 footer(2)
+context.endPDFPage()
+
+// MARK: Seite 3 – Werkzeuge
+
+beginPage()
+y = header(title: "Werkzeuge", subtitle: "Mehr als ein Verlauf – alles lokal auf deinem Mac.")
+y -= 14
+for row in stride(from: 0, to: tools.count, by: 2) {
+    var tallest: CGFloat = 0
+    for column in 0..<2 where row + column < tools.count {
+        let (name, title, body) = tools[row + column]
+        let x = margin + CGFloat(column) * (columnWidth + columnGap)
+        let iconBox = NSRect(x: x, y: y, width: 30, height: 30)
+        accent.withAlphaComponent(0.12).setFill()
+        NSBezierPath(roundedRect: iconBox, xRadius: 8, yRadius: 8).fill()
+        symbol(name, in: iconBox, color: accent)
+        var offset = y + 1
+        offset += draw(NSAttributedString(string: title, attributes: style(12.5, .semibold, ink)), x: x + 42, y: offset, width: columnWidth - 42)
+        offset += 2
+        offset += draw(NSAttributedString(string: body, attributes: style(10.5, .regular, muted, lineSpacing: 2)),
+                       x: x + 42, y: offset, width: columnWidth - 42)
+        tallest = max(tallest, offset - y)
+    }
+    y += tallest + 18
+}
+footer(3)
 context.endPDFPage()
 context.closePDF()

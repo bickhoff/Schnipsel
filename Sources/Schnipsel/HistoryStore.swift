@@ -74,9 +74,33 @@ final class HistoryStore {
     }
 
     func remove(id: ClipItem.ID) {
-        history.remove(id: id)
+        forgetSecrets(history.remove(id: id))
         searchKeys[id] = nil
         commit()
+    }
+
+    func setLocked(id: ClipItem.ID, _ locked: Bool) {
+        history.update(id: id) { $0.locked = locked ? true : nil }
+        searchKeys[id] = nil
+        commit()
+    }
+
+    /// Verfallene Einmalcodes entfernen; liefert den nächsten Ablaufzeitpunkt.
+    @discardableResult
+    func removeExpired(now: Date = Date()) -> Date? {
+        let expired = history.all.filter { ($0.expiresAt ?? .distantFuture) <= now }
+        if !expired.isEmpty {
+            for item in expired { history.remove(id: item.id) }
+            commit()
+        }
+        return history.all.compactMap(\.expiresAt).min()
+    }
+
+    /// Passwörter gehören zum Eintrag: wird er gelöscht, verschwindet auch das Passwort aus dem Schlüsselbund.
+    private func forgetSecrets(_ removed: [ClipItem]) {
+        for item in removed where item.isSecret && !history.all.contains(where: { $0.fingerprint == item.fingerprint }) {
+            SecretStore.delete(item.fingerprint)
+        }
     }
 
     func togglePin(id: ClipItem.ID) {
@@ -86,7 +110,7 @@ final class HistoryStore {
 
     /// Löscht alles außer den angehefteten Einträgen.
     func clear() {
-        history.clear()
+        forgetSecrets(history.clear())
         searchKeys = [:]
         commit()
     }

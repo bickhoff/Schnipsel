@@ -11,25 +11,42 @@ struct ClipRow: View {
     let isHovered: Bool
     let isPasting: Bool
     var isRecognizing = false
+    /// Position im Einfüge-Stapel, falls markiert.
+    var markOrder: Int?
+    var isUnlocked = false
     let showsSeparator: Bool
     let onPaste: () -> Void
     let onDelete: () -> Void
     let onPin: () -> Void
     let dragProvider: () -> NSItemProvider
 
-    private var isMonospaced: Bool { item.kind == .code || item.kind == .color }
+    private var isMonospaced: Bool { item.kind == .code || item.kind == .color || item.oneTimeCode != nil }
+    /// Gesperrt und noch nicht per Touch ID freigegeben (Passwörter bleiben immer verdeckt).
+    private var isHidden: Bool { item.isSecret || (item.isLocked && !isUnlocked) }
 
     var body: some View {
         HStack(spacing: 12) {
             KeyCap(number: index < 9 ? index + 1 : nil, isSelected: isSelected, isPasting: isPasting)
             Glyph(item: item, thumbnailURL: thumbnailURL, isLifted: isSelected, isPasting: isPasting,
-                  isScanning: isRecognizing)
+                  isScanning: isRecognizing, isHidden: isHidden)
+                .overlay(alignment: .topLeading) {
+                    if let markOrder {
+                        Text("\(markOrder)")
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+                            .frame(width: 17, height: 17)
+                            .background(Circle().fill(Color.accentColor))
+                            .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
+                            .offset(x: -6, y: -6)
+                            .transition(.scale.combined(with: .opacity))
+                    }
+                }
 
             VStack(alignment: .leading, spacing: 2) {
                 title
                     .lineLimit(1)
                     .truncationMode(item.kind == .files || item.kind == .link ? .middle : .tail)
-                MetaLine(item: item, isPasting: isPasting, isRecognizing: isRecognizing)
+                MetaLine(item: item, isPasting: isPasting, isRecognizing: isRecognizing, isHidden: isHidden)
             }
 
             Spacer(minLength: 8)
@@ -56,6 +73,14 @@ struct ClipRow: View {
         .padding(.leading, 12)
         .padding(.trailing, 10)
         .frame(height: Metrics.rowHeight)
+        .background {
+            if markOrder != nil {
+                RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous)
+                    .fill(Color.accentColor.opacity(0.09))
+                    .transition(.opacity)
+            }
+        }
+        .animation(.smooth(duration: 0.2), value: markOrder)
         .overlay(alignment: .bottom) {
             // Trennlinie unter dem letzten angehefteten Eintrag.
             if showsSeparator {
@@ -86,7 +111,22 @@ struct ClipRow: View {
     @ViewBuilder
     private var title: some View {
         let base = isPasting ? AnyShapeStyle(Color.white) : AnyShapeStyle(.primary)
-        if let excerpt = searchExcerpt {
+        if isHidden {
+            HStack(spacing: 6) {
+                Image(systemName: item.isSecret ? "key.fill" : "lock.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Color.accentColor)
+                Text(item.isSecret ? "Passwort  ••••••••" : "Gesperrter Eintrag")
+                    .font(font(weight: .medium))
+                    .foregroundStyle(base)
+            }
+        } else if let code = item.oneTimeCode {
+            // Einmalcode groß und in Dreiergruppen.
+            Text(code.count == 6 ? code.prefix(3) + " " + code.suffix(3) : code)
+                .font(.system(size: 17, weight: .bold, design: .monospaced))
+                .tracking(1.5)
+                .foregroundStyle(base)
+        } else if let excerpt = searchExcerpt {
             Text(highlighted(excerpt)).font(font(weight: .medium)).foregroundStyle(base)
         } else {
             Text(plainTitle).font(font(weight: .medium)).foregroundStyle(base)
@@ -170,11 +210,20 @@ struct Glyph: View {
     let isLifted: Bool
     let isPasting: Bool
     var isScanning = false
+    var isHidden = false
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         Group {
-            if item.kind == .files, let path = item.filePaths.first, let icon = ImageCache.fileIcon(path: path) {
+            if let expiresAt = item.expiresAt, item.oneTimeCode != nil {
+                CountdownRing(expiresAt: expiresAt, isPasting: isPasting)
+                    .frame(width: 36, height: 36)
+            } else if isHidden {
+                symbol(item.isSecret ? "key.fill" : "lock.fill")
+                    .frame(width: 36, height: 36)
+                    .clipShape(shape)
+                    .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+            } else if item.kind == .files, let path = item.filePaths.first, let icon = ImageCache.fileIcon(path: path) {
                 // Datei-Icons haben eigenen Rand, daher etwas größer, aber im selben Raster.
                 Image(nsImage: icon)
                     .resizable()
@@ -232,7 +281,16 @@ struct Glyph: View {
 
     @ViewBuilder
     private var badge: some View {
-        if item.kind != .files, let bundleID = item.sourceBundleID, let icon = ImageCache.appIcon(bundleID: bundleID) {
+        if item.isRemote {
+            // Per Handoff von iPhone, iPad oder einem anderen Mac.
+            Image(systemName: "iphone.gen3")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 17, height: 17)
+                .background(Circle().fill(Color.accentColor))
+                .overlay(Circle().strokeBorder(.white, lineWidth: 1))
+                .offset(x: 5, y: 5)
+        } else if item.kind != .files, let bundleID = item.sourceBundleID, let icon = ImageCache.appIcon(bundleID: bundleID) {
             Image(nsImage: icon)
                 .resizable()
                 .frame(width: 17, height: 17)
@@ -266,10 +324,38 @@ private struct ScanShimmer: View {
     }
 }
 
+/// Ring, der bis zum Verfallen des Einmalcodes abläuft.
+private struct CountdownRing: View {
+    let expiresAt: Date
+    let isPasting: Bool
+    static let lifetime: TimeInterval = 120
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let remaining = max(0, expiresAt.timeIntervalSince(context.date))
+            ZStack {
+                Circle().stroke(Color.primary.opacity(0.1), lineWidth: 3)
+                Circle()
+                    .trim(from: 0, to: remaining / Self.lifetime)
+                    .stroke(remaining < 20 ? Color.orange : Color.accentColor, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(.linear(duration: 1), value: remaining)
+                Text("\(Int(remaining.rounded(.up)))")
+                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(isPasting ? AnyShapeStyle(Color.white) : AnyShapeStyle(.secondary))
+                    .contentTransition(.numericText(countsDown: true))
+            }
+            .padding(3)
+        }
+    }
+}
+
 struct MetaLine: View {
     let item: ClipItem
     var isPasting = false
     var isRecognizing = false
+    var isHidden = false
 
     private static let relative: RelativeDateTimeFormatter = {
         let formatter = RelativeDateTimeFormatter()
@@ -314,7 +400,15 @@ struct MetaLine: View {
         } else if item.recognizedText != nil {
             details.append("Text erkannt")
         }
-        return ([item.sourceApp, when].compactMap { $0 } + details).joined(separator: " · ")
+        if isHidden {
+            details = [item.isSecret ? "Im Schlüsselbund" : "Mit Touch ID geschützt"]
+        } else if item.oneTimeCode != nil {
+            details = ["Einmalcode"]
+        } else if let result = item.mathResult {
+            details.append("= " + MathExpression.format(result))
+        }
+        let source = item.isRemote ? (item.sourceApp ?? "Anderes Gerät") : item.sourceApp
+        return ([source, when].compactMap { $0 } + details).joined(separator: " · ")
     }
 }
 

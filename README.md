@@ -27,6 +27,15 @@ Mit <kbd>1</kbd>–<kbd>9</kbd> fügst du einen Eintrag ein – standardmäßig 
 - **Anheften** mit <kbd>⌘P</kbd>: Wichtiges bleibt oben mit fester Nummer.
 - **Ziehen & Ablegen** in jede App.
 - **Funktioniert auch in Spotlight**, Alfred und Raycast.
+- **Aktionen mit <kbd>⌘K</kbd>:** Text korrigieren, zusammenfassen, umformulieren oder übersetzen – mit Apple Intelligence, vollständig lokal (ab macOS 26).
+- **Motiv freistellen** (<kbd>⌘F</kbd>), **QR-Code** (<kbd>⌘J</kbd>) und **AirDrop** (<kbd>⌘⇧A</kbd>) direkt aus dem Verlauf.
+- **Einfüge-Stapel:** mehrere Einträge markieren (<kbd>⇧↑↓</kbd>), dann fügt jedes <kbd>⌘V</kbd> den nächsten ein.
+- **Einmalcodes** werden erkannt, mit Countdown angezeigt und nach zwei Minuten gelöscht.
+- **Touch ID** für gesperrte Einträge (<kbd>⌘L</kbd>); **Passwörter** als Opt-in, gespeichert im Schlüsselbund.
+- **Erkannte Daten:** Termine, Adressen, Telefonnummern und Rechnungen werden zu anklickbaren Aktionen.
+- **iPhone-Kamera:** Dokumente mit dem iPhone scannen – der Text landet im Verlauf.
+- **Bildschirmfoto-Manager:** alle Screenshots nach Thema sortiert, mit Texterkennung, Objekterkennung und Apple Intelligence.
+- **Rückblick:** ein Dashboard mit deiner Nutzung – woher, wann, wie viel gesparte Tippzeit.
 - **Liquid Glass** ab macOS 26, Trackpad-Haptik und fließende Animationen.
 - **Privat:** Alles bleibt auf deinem Mac. Inhalte aus Passwortmanagern (als vertraulich markiert) werden nie gespeichert.
 - **Sparsam:** im Leerlauf praktisch keine Rechenzeit und rund 18 MB Speicher.
@@ -49,6 +58,9 @@ Mit <kbd>1</kbd>–<kbd>9</kbd> fügst du einen Eintrag ein – standardmäßig 
 | <kbd>Leertaste</kbd> | Vorschau |
 | Tippen | Suchen |
 | <kbd>⌘P</kbd> | Anheften oder lösen |
+| <kbd>⌘K</kbd> | Aktionen und Apple Intelligence |
+| <kbd>⌘L</kbd> | Mit Touch ID sperren |
+| <kbd>⇧</kbd> + <kbd>↑</kbd> <kbd>↓</kbd> | Für den Einfüge-Stapel markieren |
 | <kbd>⌫</kbd> | Eintrag entfernen (bei leerer Suche) |
 | <kbd>esc</kbd> | Vorschau, Suche oder Fenster schließen |
 

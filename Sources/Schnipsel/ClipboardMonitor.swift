@@ -7,6 +7,8 @@ import SchnipselCore
 final class ClipboardMonitor {
     let pasteboard: NSPasteboard
     var onCapture: ((ClipItem, Data?, Data?) -> Void)?
+    /// Passwörter übernehmen (Einstellung, standardmäßig aus).
+    var allowsSecrets: () -> Bool = { false }
 
     private(set) var isPaused = false
     private var lastChangeCount: Int
@@ -50,15 +52,22 @@ final class ClipboardMonitor {
         let count = pasteboard.changeCount
         guard count != lastChangeCount else { return }
         lastChangeCount = count
-        guard !isPaused, let capture = PasteboardReader.read(pasteboard) else { return }
+        guard !isPaused, let capture = PasteboardReader.read(pasteboard, allowsSecrets: allowsSecrets()) else { return }
+        let isRemote = PasteboardReader.isRemote(pasteboard)
 
         let app = NSWorkspace.shared.frontmostApplication
         let name = app?.localizedName
         let bundleID = app?.bundleIdentifier
         worker.async { [weak self] in
             guard var result = capture.makeItem() else { return }
-            result.item.sourceApp = name
-            result.item.sourceBundleID = bundleID
+            if isRemote {
+                // Per Handoff: die Quell-App ist hier nicht bekannt.
+                result.item.remote = true
+                result.item.sourceApp = "Anderes Gerät"
+            } else {
+                result.item.sourceApp = name
+                result.item.sourceBundleID = bundleID
+            }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { self?.onCapture?(result.item, result.blob, result.formatting) }
             }

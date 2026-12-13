@@ -9,6 +9,8 @@ struct PreviewCard: View {
     let image: NSImage?
     var lines: [RecognizedLine]? = []
     var isRecognizing = false
+    var isLifted = false
+    var perform: (ClipAction) -> Void = { _ in }
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -46,8 +48,12 @@ struct PreviewCard: View {
     private var content: some View {
         switch item.kind {
         case .image:
-            ImageDetail(image: image, recognizedText: text, lines: lines, isRecognizing: isRecognizing)
-                .id(item.id)
+            if isLifted, let image {
+                LiftedImage(image: image)
+            } else {
+                ImageDetail(image: image, recognizedText: text, lines: lines, isRecognizing: isRecognizing)
+                    .id(item.id)
+            }
         case .color:
             ColorDetail(hex: item.text.trimmingCharacters(in: .whitespacesAndNewlines))
         case .files:
@@ -65,6 +71,28 @@ struct PreviewCard: View {
                 }
             }
         case .text, .code:
+            VStack(alignment: .leading, spacing: 10) {
+                if let result = item.mathResult {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text("= " + MathExpression.format(result))
+                            .font(.system(size: 30, weight: .bold, design: .rounded))
+                            .foregroundStyle(Color.accentColor)
+                            .textSelection(.enabled)
+                        Text("⌥↩ fügt das Ergebnis ein")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                let chips = DetectedData.detect(in: text)
+                if !chips.isEmpty {
+                    DataChips(chips: chips, title: item.preview, perform: perform)
+                }
+                textBody
+            }
+        }
+    }
+
+    private var textBody: some View {
             Scrolling {
                 Text(text)
                     .font(item.kind == .code ? .system(size: 12, design: .monospaced) : .system(size: 13))
@@ -72,7 +100,6 @@ struct PreviewCard: View {
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-        }
     }
 
     private var kindLabel: String {
@@ -338,6 +365,82 @@ private struct FilesDetail: View {
                 Text("und \(paths.count - 6) weitere")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+/// Erkannte Termine, Adressen, Telefonnummern und Links – ein Klick führt die Aktion aus.
+private struct DataChips: View {
+    let chips: [DetectedData]
+    let title: String
+    let perform: (ClipAction) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 6) {
+                ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in
+                    let action = Self.action(for: chip, title: title)
+                    Button { perform(action) } label: {
+                        Label(chip.text, systemImage: action.symbol)
+                            .font(.system(size: 11.5, weight: .medium))
+                            .lineLimit(1)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Capsule().fill(Color.accentColor.opacity(0.13)))
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    .buttonStyle(.plain)
+                    .help(action.title)
+                }
+            }
+        }
+        .scrollIndicators(.never)
+    }
+
+    static func action(for chip: DetectedData, title: String) -> ClipAction {
+        switch chip.kind {
+        case .date(let date, let duration): .calendar(date, duration, title)
+        case .address(let address): .map(address)
+        case .phone(let number): .call(number)
+        case .link(let url): .open(url)
+        }
+    }
+}
+
+/// Frisch freigestelltes Motiv: auf Schachbrett, mit einmal aufleuchtendem Rand.
+private struct LiftedImage: View {
+    let image: NSImage
+    @State private var glow = false
+
+    var body: some View {
+        Image(nsImage: image)
+            .resizable()
+            .scaledToFit()
+            .shadow(color: .white.opacity(glow ? 0.95 : 0), radius: glow ? 14 : 0)
+            .shadow(color: Color.accentColor.opacity(glow ? 0.6 : 0), radius: glow ? 24 : 0)
+            .scaleEffect(glow ? 1.03 : 0.96)
+            .padding(10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Checkerboard().clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)))
+            .onAppear {
+                withAnimation(.spring(duration: 0.6, bounce: 0.3)) { glow = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) {
+                    withAnimation(.smooth(duration: 0.8)) { glow = false }
+                }
+            }
+    }
+}
+
+private struct Checkerboard: View {
+    var body: some View {
+        Canvas { context, size in
+            let tile: CGFloat = 10
+            for row in 0..<Int(size.height / tile) + 1 {
+                for column in 0..<Int(size.width / tile) + 1 where (row + column) % 2 == 0 {
+                    context.fill(Path(CGRect(x: CGFloat(column) * tile, y: CGFloat(row) * tile, width: tile, height: tile)),
+                                 with: .color(.primary.opacity(0.07)))
+                }
             }
         }
     }

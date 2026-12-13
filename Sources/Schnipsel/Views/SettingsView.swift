@@ -5,6 +5,9 @@ import SwiftUI
 struct SettingsView: View {
     @Bindable var preferences: Preferences
     let store: HistoryStore
+    var openDashboard: () -> Void = {}
+    var openLibrary: () -> Void = {}
+    var resetUsage: () -> Void = {}
     /// Während der Aufnahme darf das alte Kürzel nicht auslösen.
     let setRecording: (Bool) -> Void
 
@@ -108,6 +111,36 @@ struct SettingsView: View {
                 }
             }
 
+            Section("Sicherheit") {
+                Toggle(isOn: $preferences.capturesPasswords) {
+                    Text("Passwörter übernehmen")
+                    Text("Aus Passwortmanagern kopierte Passwörter landen verschlüsselt im Schlüsselbund, nie im Verlauf, und sind nur mit Touch ID nutzbar. Standardmäßig aus.")
+                }
+                Toggle(isOn: $preferences.expiresCodes) {
+                    Text("Einmalcodes nach 2 Minuten löschen")
+                    Text("Erkannte Bestätigungscodes zeigen einen ablaufenden Ring und verschwinden danach von selbst.")
+                }
+            }
+
+            Section("Rückblick und Bildschirmfotos") {
+                Toggle(isOn: $preferences.tracksUsage) {
+                    Text("Nutzung für den Rückblick erfassen")
+                    Text("Zählt nur auf diesem Mac, wann und wo du kopierst und einfügst.")
+                }
+                LabeledContent("Rückblick") {
+                    HStack {
+                        Button("Zurücksetzen", role: .destructive, action: resetUsage)
+                        Button("Öffnen …", action: openDashboard)
+                    }
+                }
+                LabeledContent {
+                    Button("Öffnen …", action: openLibrary)
+                } label: {
+                    Text("Bildschirmfotos")
+                    Text("Deine Bildschirmfotos, sortiert mit Texterkennung, Objekterkennung und Apple Intelligence.")
+                }
+            }
+
             Section("Berechtigungen") {
                 LabeledContent {
                     if canPaste {
@@ -132,7 +165,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 540, height: 800)
+        .frame(width: 560, height: 860)
         .onReceive(refresh.autoconnect()) { _ in
             let allowed = Paster.isAllowed
             if allowed != canPaste { withAnimation(.spring) { canPaste = allowed } }
