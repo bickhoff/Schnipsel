@@ -2,24 +2,34 @@ import AppKit
 
 /// Rohinhalt der Zwischenablage, noch nicht verarbeitet.
 public enum Capture: Equatable, Sendable {
-    case text(String)
+    /// Reiner Text, dazu die Formatierung der Quelle je Typ (RTF, HTML).
+    case text(String, formatting: [String: Data] = [:])
     case files([String])
     case image(Data)
 
+    /// Diese Formatierungen werden mitgespeichert, damit man wahlweise formatiert einfügen kann.
+    public static let formattingTypes: [NSPasteboard.PasteboardType] = [.rtf, .html]
+
     /// Macht daraus einen Eintrag. Kann bei großen Bildern dauern und läuft deshalb im Hintergrund.
-    public func makeItem() -> (item: ClipItem, blob: Data?)? {
+    /// `blob` ist der volle Text langer Einträge bzw. das Bild, `formatting` die gespeicherte Formatierung.
+    public func makeItem() -> (item: ClipItem, blob: Data?, formatting: Data?)? {
         switch self {
-        case .text(let text):
-            let item = ClipItem.text(text)
+        case .text(let text, let formatting):
+            var item = ClipItem.text(text)
+            var stored: Data?
+            if !formatting.isEmpty, let data = try? PropertyListEncoder().encode(formatting) {
+                stored = data
+                item.formattingName = ClipItem.digest(data) + ".rich"
+            }
             // Lange Texte kommen vollständig in eine eigene Datei.
-            return (item, item.blobName == nil ? nil : Data(text.utf8))
+            return (item, item.blobName == nil ? nil : Data(text.utf8), stored)
         case .files(let paths):
-            return (.files(paths), nil)
+            return (.files(paths), nil, nil)
         case .image(let data):
             guard let bitmap = NSBitmapImageRep(data: data) else { return nil }
             let isPNG = data.starts(with: [0x89, 0x50, 0x4E, 0x47])
             guard let png = isPNG ? data : bitmap.representation(using: .png, properties: [:]) else { return nil }
-            return (.image(png: png, width: bitmap.pixelsWide, height: bitmap.pixelsHigh), png)
+            return (.image(png: png, width: bitmap.pixelsWide, height: bitmap.pixelsHigh), png, nil)
         }
     }
 }
@@ -61,14 +71,21 @@ public enum PasteboardReader {
         }
 
         guard hasText, let text, text.utf8.count <= maxTextBytes else { return nil }
-        return .text(text)
+        var formatting: [String: Data] = [:]
+        for type in Capture.formattingTypes where types.contains(type) {
+            if let data = pasteboard.data(forType: type), data.count <= maxTextBytes {
+                formatting[type.rawValue] = data
+            }
+        }
+        return .text(text, formatting: formatting)
     }
 }
 
 public enum PasteboardWriter {
-    /// Legt den Eintrag ohne jede Formatierung in die Zwischenablage.
+    /// Legt den Eintrag in die Zwischenablage – ohne Formatierung, außer `formattingURL` ist angegeben.
     @discardableResult
-    public static func write(_ item: ClipItem, blobURL: URL?, to pasteboard: NSPasteboard) -> Bool {
+    public static func write(_ item: ClipItem, blobURL: URL?, formattingURL: URL? = nil,
+                             to pasteboard: NSPasteboard) -> Bool {
         switch item.kind {
         case .image:
             guard let blobURL, let png = try? Data(contentsOf: blobURL),
@@ -93,7 +110,20 @@ public enum PasteboardWriter {
             return pasteboard.writeObjects(entries)
 
         case .text, .link, .color, .code:
-            return writeText(item.fullText(blobURL: blobURL), to: pasteboard)
+            let text = item.fullText(blobURL: blobURL)
+            guard let formattingURL, let data = try? Data(contentsOf: formattingURL),
+                  let formatting = try? PropertyListDecoder().decode([String: Data].self, from: data),
+                  !formatting.isEmpty else {
+                return writeText(text, to: pasteboard)
+            }
+            pasteboard.clearContents()
+            let types = [NSPasteboard.PasteboardType.string] + formatting.keys.map { NSPasteboard.PasteboardType(rawValue: $0) }
+            pasteboard.declareTypes(types, owner: nil)
+            var written = pasteboard.setString(text, forType: .string)
+            for (type, value) in formatting {
+                written = pasteboard.setData(value, forType: NSPasteboard.PasteboardType(rawValue: type)) && written
+            }
+            return written
         }
     }
 

@@ -53,7 +53,7 @@ let features: [(String, String, String)] = [
     ("character.cursor.ibeam", "Am Textcursor",
      "⌘1 öffnet den Verlauf genau dort, wo du gerade tippst – auch in Spotlight, Alfred und Raycast."),
     ("textformat", "Ohne Formatierung",
-     "Eingefügt wird immer reiner Text. Schriften, Farben und Links aus der Quelle bleiben draußen."),
+     "Standardmäßig wird reiner Text eingefügt. Mit ⇧ beim Einfügen bleibt die Formatierung erhalten."),
     ("arrow.up.and.down", "Wächst mit",
      "Scrollst du nach unten, wird die Liste größer. Gelöscht wird nichts automatisch."),
     ("magnifyingglass", "Sofort suchen",
@@ -68,14 +68,15 @@ let features: [(String, String, String)] = [
      "Ziehe einen Eintrag direkt in Mail, Finder oder jede andere App."),
     ("lock", "Privat",
      "Alles bleibt auf deinem Mac. Passwörter aus Passwortmanagern werden nie gespeichert."),
-    ("hand.tap", "Spürbar",
-     "Auf dem Trackpad klickt es fein, wenn die Auswahl springt und wenn eingefügt wird."),
+    ("camera.viewfinder", "Bildschirmfotos",
+     "Neue Screenshots erscheinen automatisch im Verlauf – auch die, die als Datei gesichert werden."),
 ]
 
 let shortcuts: [(String, String)] = [
     ("⌘1", "Verlauf öffnen und schließen"),
     ("1 – 9", "Eintrag einfügen"),
     ("⌥ 1 – 9", "Text aus einem Bild einfügen"),
+    ("⇧ 1 – 9", "Mit Formatierung einfügen"),
     ("↑ ↓   ↩", "Auswählen und einfügen"),
     ("Leertaste", "Vorschau ein und aus"),
     ("Tippen", "Suchen"),

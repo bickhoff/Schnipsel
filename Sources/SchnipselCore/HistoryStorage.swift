@@ -47,7 +47,7 @@ public struct HistoryStorage: Sendable {
 
     /// Löscht alle Bilddaten, auf die kein Eintrag mehr verweist.
     public func pruneBlobs(keeping items: [ClipItem]) {
-        let used = Set(items.compactMap(\.blobName))
+        let used = Set(items.compactMap(\.blobName) + items.compactMap(\.formattingName))
         let files = (try? FileManager.default.contentsOfDirectory(atPath: blobDirectory.path)) ?? []
         for name in files where !used.contains(name) {
             try? FileManager.default.removeItem(at: blobURL(name))

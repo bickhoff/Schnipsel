@@ -361,14 +361,19 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     // MARK: - Aktionen
 
-    private func paste(at index: Int, asText: Bool = false) {
+    /// `asText`: bei Bildern den erkannten Text einfügen.
+    /// `invertFormatting`: ⇧ gehalten, also anders als in den Einstellungen gewählt.
+    private func paste(at index: Int, asText: Bool = false, invertFormatting: Bool = false) {
         guard model.pastingID == nil, model.displayed.indices.contains(index) else { return }
         let item = model.displayed[index]
+        let keepsFormatting = preferences.pastesPlainText == invertFormatting
         let written: Bool
         if asText, let text = item.recognizedText {
             written = PasteboardWriter.writeText(text, to: monitor.pasteboard)
         } else {
-            written = PasteboardWriter.write(item, blobURL: store.blobURL(for: item), to: monitor.pasteboard)
+            written = PasteboardWriter.write(item, blobURL: store.blobURL(for: item),
+                                             formattingURL: keepsFormatting ? store.formattingURL(for: item) : nil,
+                                             to: monitor.pasteboard)
         }
         guard written else {
             NSSound.beep()
@@ -512,7 +517,7 @@ final class PanelController: NSObject, NSWindowDelegate {
             return false
         }
         if let index = Self.digitKeys.firstIndex(of: code) ?? Self.keypadKeys.firstIndex(of: code) {
-            if !event.isARepeat { paste(at: index, asText: option) }
+            if !event.isARepeat { paste(at: index, asText: option, invertFormatting: flags.contains(.shift)) }
             return true
         }
 
@@ -527,7 +532,7 @@ final class PanelController: NSObject, NSWindowDelegate {
             }
             return true
         case kVK_Return, kVK_ANSI_KeypadEnter:
-            paste(at: model.selection, asText: option)
+            paste(at: model.selection, asText: option, invertFormatting: flags.contains(.shift))
             return true
         case kVK_DownArrow:
             move(by: 1)

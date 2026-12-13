@@ -33,6 +33,17 @@ final class Preferences {
     var haptics: Bool {
         didSet { defaults.set(haptics, forKey: "haptics") }
     }
+    /// Standard ist reiner Text; ⇧ beim Einfügen kehrt die Wahl jeweils um.
+    var pastesPlainText: Bool {
+        didSet { defaults.set(pastesPlainText, forKey: "pastesPlainText") }
+    }
+    /// Neue Bildschirmfotos landen automatisch im Verlauf.
+    var importsScreenshots: Bool {
+        didSet {
+            defaults.set(importsScreenshots, forKey: "importsScreenshots")
+            onImportsScreenshotsChange?(importsScreenshots)
+        }
+    }
     var recognizesText: Bool {
         didSet {
             defaults.set(recognizesText, forKey: "recognizesText")
@@ -46,12 +57,14 @@ final class Preferences {
     @ObservationIgnored var onPersistsChange: ((Bool) -> Void)?
     @ObservationIgnored var onHotKeyChange: (() -> Void)?
     @ObservationIgnored var onRecognizesTextChange: ((Bool) -> Void)?
+    @ObservationIgnored var onImportsScreenshotsChange: ((Bool) -> Void)?
     @ObservationIgnored private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         defaults.register(defaults: [
             "visibleRows": 5, "persists": true, "haptics": true, "recognizesText": true,
+            "pastesPlainText": true, "importsScreenshots": true,
             "position": PanelPosition.caret.rawValue,
         ])
         visibleRows = min(max(defaults.integer(forKey: "visibleRows"), Self.visibleRowsRange.lowerBound),
@@ -60,6 +73,8 @@ final class Preferences {
         position = PanelPosition(rawValue: defaults.string(forKey: "position") ?? "") ?? .caret
         haptics = defaults.bool(forKey: "haptics")
         recognizesText = defaults.bool(forKey: "recognizesText")
+        pastesPlainText = defaults.bool(forKey: "pastesPlainText")
+        importsScreenshots = defaults.bool(forKey: "importsScreenshots")
         hotKey = defaults.data(forKey: "hotKey")
             .flatMap { try? JSONDecoder().decode(KeyCombo.self, from: $0) } ?? .standard
     }

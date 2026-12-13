@@ -35,6 +35,8 @@ public struct ClipItem: Identifiable, Codable, Equatable, Sendable {
     public var ocrText: String?
     /// Gesetzt, solange der Eintrag angeheftet ist.
     public var pinnedAt: Date?
+    /// Datei mit der ursprünglichen Formatierung (RTF, HTML), falls die Quelle welche hatte.
+    public var formattingName: String?
 
     public var isPinned: Bool { pinnedAt != nil }
 

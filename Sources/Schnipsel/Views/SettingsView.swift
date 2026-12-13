@@ -70,6 +70,14 @@ struct SettingsView: View {
                     Text("Fenster öffnen")
                     Text("Ist kein Textcursor zu finden, erscheint es in der Mitte.")
                 }
+                Toggle(isOn: $preferences.pastesPlainText) {
+                    Text("Ohne Formatierung einfügen")
+                    Text("Schriften, Farben und Links der Quelle bleiben draußen. Mit ⇧ beim Einfügen gilt jeweils das Gegenteil.")
+                }
+                Toggle(isOn: $preferences.importsScreenshots) {
+                    Text("Bildschirmfotos übernehmen")
+                    Text("Neue Bildschirmfotos erscheinen automatisch im Verlauf, auch wenn sie als Datei gesichert werden.")
+                }
                 Toggle(isOn: $preferences.haptics) {
                     Text("Haptisches Feedback")
                     Text("Ein feines Klicken im Trackpad beim Wählen und Einfügen.")
@@ -111,7 +119,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 540, height: 720)
+        .frame(width: 540, height: 800)
         .onReceive(refresh.autoconnect()) { _ in
             let allowed = Paster.isAllowed
             if allowed != canPaste { withAnimation(.spring) { canPaste = allowed } }

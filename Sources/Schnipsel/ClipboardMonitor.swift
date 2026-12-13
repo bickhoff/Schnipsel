@@ -6,7 +6,7 @@ import SchnipselCore
 @MainActor
 final class ClipboardMonitor {
     let pasteboard: NSPasteboard
-    var onCapture: ((ClipItem, Data?) -> Void)?
+    var onCapture: ((ClipItem, Data?, Data?) -> Void)?
 
     private(set) var isPaused = false
     private var lastChangeCount: Int
@@ -60,7 +60,7 @@ final class ClipboardMonitor {
             result.item.sourceApp = name
             result.item.sourceBundleID = bundleID
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { self?.onCapture?(result.item, result.blob) }
+                MainActor.assumeIsolated { self?.onCapture?(result.item, result.blob, result.formatting) }
             }
         }
     }

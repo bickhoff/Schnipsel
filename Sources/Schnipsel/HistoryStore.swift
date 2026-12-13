@@ -53,9 +53,17 @@ final class HistoryStore {
         return (String(fullText(of: item, limit: 80_000).prefix(20_000)), nil)
     }
 
-    func add(_ item: ClipItem, blob: Data?) {
+    /// Gespeicherte Formatierung des Eintrags, falls vorhanden.
+    func formattingURL(for item: ClipItem) -> URL? {
+        item.formattingName.map(storage.blobURL)
+    }
+
+    func add(_ item: ClipItem, blob: Data?, formatting: Data? = nil) {
         if let blob, let name = item.blobName {
             saveQueue.async { [storage] in storage.writeBlob(blob, name: name) }
+        }
+        if let formatting, let name = item.formattingName {
+            saveQueue.async { [storage] in storage.writeBlob(formatting, name: name) }
         }
         history.add(item)
         commit()

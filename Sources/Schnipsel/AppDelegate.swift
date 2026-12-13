@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private var settingsWindow: NSWindow?
     private let recognitionQueue = DispatchQueue(label: "schnipsel.ocr", qos: .utility)
+    private let screenshots = ScreenshotWatcher()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let isSandboxed = isDemo || testPasteboard != nil || testDirectory != nil
@@ -43,9 +44,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .general
         }
         monitor = ClipboardMonitor(pasteboard: pasteboard)
-        monitor.onCapture = { [weak self] item, blob in
+        monitor.onCapture = { [weak self] item, blob, formatting in
             withAnimation(.smooth(duration: 0.3)) {
-                self?.store.add(item, blob: blob)
+                self?.store.add(item, blob: blob, formatting: formatting)
             }
             self?.recognizeText(in: item, imageData: blob)
         }
@@ -56,6 +57,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         preferences.onRecognizesTextChange = { [weak self] enabled in
             if enabled { self?.recognizeMissingText() }
         }
+        preferences.onImportsScreenshotsChange = { [weak self] enabled in
+            enabled ? self?.screenshots.start() : self?.screenshots.stop()
+        }
+        screenshots.onScreenshot = { [weak self] url in self?.importScreenshot(at: url) }
         preferences.onPersistsChange = { [weak self] in self?.store.setPersists($0) }
         preferences.onHotKeyChange = { [weak self] in self?.registerHotKey() }
         hotKey.onPress = { [weak self] in self?.panel.toggle() }
@@ -70,6 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         monitor.start()
         registerHotKey()
         recognizeMissingText()
+        if preferences.importsScreenshots { screenshots.start() }
 
         // Eine Menüleisten-App ist sonst unsichtbar: beim ersten Start die Einstellungen zeigen.
         if !isSandboxed, !defaults.bool(forKey: "welcomed") {
@@ -97,6 +103,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let text = imageData.map(TextRecognizer.recognize(imageData:)) ?? url.map(TextRecognizer.recognize(imageAt:)) ?? ""
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { self?.store.setOCRText(text, fingerprint: fingerprint) }
+            }
+        }
+    }
+
+    /// Ein neues Bildschirmfoto kommt in den Verlauf – nicht in die Zwischenablage selbst.
+    private func importScreenshot(at url: URL) {
+        guard preferences.importsScreenshots, !monitor.isPaused else { return }
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            guard let data = try? Data(contentsOf: url), data.count <= 60_000_000,
+                  var result = Capture.image(data).makeItem() else { return }
+            result.item.sourceApp = "Bildschirmfoto"
+            result.item.sourceBundleID = "com.apple.screenshot.launcher"
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    withAnimation(.smooth(duration: 0.3)) {
+                        self.store.add(result.item, blob: result.blob)
+                    }
+                    self.recognizeText(in: result.item, imageData: result.blob)
+                }
             }
         }
     }

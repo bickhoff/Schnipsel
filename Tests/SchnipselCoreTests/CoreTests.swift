@@ -94,20 +94,38 @@ private func withPasteboard(_ body: (NSPasteboard) throws -> Void) rethrows {
     try body(pasteboard)
 }
 
-@Test func formattingIsStripped() {
-    withPasteboard { pasteboard in
+@Test func formattingIsKeptOnlyWhenAsked() throws {
+    try withPasteboard { pasteboard in
         pasteboard.clearContents()
         pasteboard.setString("<b>fett</b>", forType: .html)
         pasteboard.setString("{\\rtf1 \\b fett}", forType: .rtf)
         pasteboard.setString("fett", forType: .string)
-        let capture = PasteboardReader.read(pasteboard)
-        #expect(capture == .text("fett"))
+        let capture = try #require(PasteboardReader.read(pasteboard))
+        guard case .text(let text, let formatting) = capture else { Issue.record("kein Text"); return }
+        #expect(text == "fett")
+        #expect(Set(formatting.keys) == ["public.html", "public.rtf"])
 
-        let item = capture!.makeItem()!.item
-        PasteboardWriter.write(item, blobURL: nil, to: pasteboard)
+        let result = try #require(capture.makeItem())
+        let name = try #require(result.item.formattingName)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let storage = HistoryStorage(directory: folder)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        storage.writeBlob(try #require(result.formatting), name: name)
+
+        // Standard: reiner Text.
+        PasteboardWriter.write(result.item, blobURL: nil, to: pasteboard)
         #expect(pasteboard.string(forType: .string) == "fett")
         #expect(pasteboard.types?.contains(.html) == false)
         #expect(pasteboard.types?.contains(.rtf) == false)
+
+        // Auf Wunsch mit der ursprünglichen Formatierung.
+        PasteboardWriter.write(result.item, blobURL: nil, formattingURL: storage.blobURL(name), to: pasteboard)
+        #expect(pasteboard.string(forType: .string) == "fett")
+        #expect(pasteboard.string(forType: .html) == "<b>fett</b>")
+        #expect(pasteboard.types?.contains(.rtf) == true)
+
+        storage.pruneBlobs(keeping: [result.item])
+        #expect(FileManager.default.fileExists(atPath: storage.blobURL(name).path))
     }
 }
 

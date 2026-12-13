@@ -13,12 +13,13 @@
 </p>
 
 Schnipsel merkt sich alles, was du kopierst, und legt es dir mit <kbd>⌘1</kbd> direkt an die Einfügemarke.
-Mit <kbd>1</kbd>–<kbd>9</kbd> fügst du einen Eintrag ein – immer **ohne Formatierung**.
+Mit <kbd>1</kbd>–<kbd>9</kbd> fügst du einen Eintrag ein – standardmäßig **ohne Formatierung**.
 
 ## Funktionen
 
 - **Am Textcursor:** Das Fenster erscheint dort, wo du gerade tippst.
-- **Einfügen ohne Formatierung** mit <kbd>1</kbd>–<kbd>9</kbd> oder <kbd>↩</kbd>.
+- **Einfügen ohne Formatierung** mit <kbd>1</kbd>–<kbd>9</kbd> oder <kbd>↩</kbd>. Mit <kbd>⇧</kbd> bleibt die Formatierung erhalten; die Grundeinstellung lässt sich umdrehen.
+- **Bildschirmfotos** erscheinen automatisch im Verlauf, auch wenn macOS sie als Datei sichert (abschaltbar).
 - **Mitwachsende Liste:** Beim Scrollen wächst das Panel mit; gelöscht wird nichts automatisch.
 - **Suchen** durch einfaches Lostippen – unabhängig von Groß-/Kleinschreibung und Umlauten.
 - **Vorschau** mit der <kbd>Leertaste</kbd>: ganzer Text, Code, Bilder, Farben (HEX, RGB, HSL) und Dateien.
@@ -42,6 +43,7 @@ Mit <kbd>1</kbd>–<kbd>9</kbd> fügst du einen Eintrag ein – immer **ohne For
 | <kbd>⌘1</kbd> | Verlauf öffnen und schließen (in den Einstellungen änderbar) |
 | <kbd>1</kbd>–<kbd>9</kbd> | Eintrag einfügen |
 | <kbd>⌥</kbd> + <kbd>1</kbd>–<kbd>9</kbd> | Erkannten Text eines Bildes einfügen |
+| <kbd>⇧</kbd> + <kbd>1</kbd>–<kbd>9</kbd> oder <kbd>↩</kbd> | Mit Formatierung einfügen (bzw. ohne, je nach Einstellung) |
 | <kbd>↑</kbd> <kbd>↓</kbd> | Auswählen |
 | <kbd>↩</kbd> | Auswahl einfügen |
 | <kbd>Leertaste</kbd> | Vorschau |
