@@ -1,6 +1,6 @@
 import AppKit
 
-// Zeichnet die einseitige Anleitung, die im DMG liegt.
+// Zeichnet die Anleitung, die im DMG liegt: Seite 1 Einrichtung, Seite 2 Funktionen.
 // Aufruf: swift make_guide.swift <ziel.pdf> <AppIcon.icns> <version>
 let arguments = CommandLine.arguments
 let output = URL(fileURLWithPath: arguments[1])
@@ -12,6 +12,7 @@ let margin: CGFloat = 56
 let accent = NSColor(calibratedRed: 0.0, green: 0.48, blue: 1.0, alpha: 1)
 let ink = NSColor(white: 0.11, alpha: 1)
 let muted = NSColor(white: 0.42, alpha: 1)
+let tile = NSColor(white: 0.955, alpha: 1)
 
 struct Step {
     let title: String
@@ -38,15 +39,49 @@ let steps = [
          """),
     Step(title: "Loslegen",
          body: """
-         Kopiere wie gewohnt mit **⌘C**. **⌘1** öffnet deinen Verlauf direkt am Textcursor, die Tasten \
-         **1–9** fügen ohne Formatierung ein. **Tippen** sucht, die **Leertaste** zeigt eine große Vorschau, \
-         **⌘P** heftet an. Scrollst du, wächst die Liste mit – gelöscht wird nichts. Einträge lassen sich auch \
-         in andere Apps ziehen, und Text in Bildern ist mit **⌥ + Zahl** als Text einfügbar.
+         Kopiere wie gewohnt mit **⌘C**. Mit **⌘1** erscheint dein Verlauf direkt dort, wo du tippst, und \
+         die Tasten **1–9** fügen ohne Formatierung ein. Was Schnipsel sonst noch kann, steht auf der nächsten Seite.
          """,
          note: """
          Neue Version bekommen? Einfach in „Programme“ ersetzen. Die Freigabe für Bedienungshilfen bleibt \
          erhalten, nur Schritt 2 kann noch einmal nötig sein.
          """),
+]
+
+/// Funktionen mit SF-Symbol, Titel und kurzer Erklärung.
+let features: [(String, String, String)] = [
+    ("character.cursor.ibeam", "Am Textcursor",
+     "⌘1 öffnet den Verlauf genau dort, wo du gerade tippst – auch in Spotlight, Alfred und Raycast."),
+    ("textformat", "Ohne Formatierung",
+     "Eingefügt wird immer reiner Text. Schriften, Farben und Links aus der Quelle bleiben draußen."),
+    ("arrow.up.and.down", "Wächst mit",
+     "Scrollst du nach unten, wird die Liste größer. Gelöscht wird nichts automatisch."),
+    ("magnifyingglass", "Sofort suchen",
+     "Einfach lostippen. Groß- und Kleinschreibung sowie Umlaute spielen keine Rolle."),
+    ("eye", "Vorschau",
+     "Leertaste zeigt den ganzen Text, Code, Bilder, Farbwerte (HEX, RGB, HSL) oder Dateien."),
+    ("text.viewfinder", "Text in Bildern",
+     "Screenshots werden lokal gelesen und sind durchsuchbar. ⌥ + Zahl fügt den Text statt des Bildes ein."),
+    ("pin", "Anheften",
+     "⌘P hält Wichtiges wie Adresse oder Signatur immer oben – mit fester Nummer."),
+    ("square.and.arrow.up.on.square", "Ziehen & Ablegen",
+     "Ziehe einen Eintrag direkt in Mail, Finder oder jede andere App."),
+    ("lock", "Privat",
+     "Alles bleibt auf deinem Mac. Passwörter aus Passwortmanagern werden nie gespeichert."),
+    ("hand.tap", "Spürbar",
+     "Auf dem Trackpad klickt es fein, wenn die Auswahl springt und wenn eingefügt wird."),
+]
+
+let shortcuts: [(String, String)] = [
+    ("⌘1", "Verlauf öffnen und schließen"),
+    ("1 – 9", "Eintrag einfügen"),
+    ("⌥ 1 – 9", "Text aus einem Bild einfügen"),
+    ("↑ ↓   ↩", "Auswählen und einfügen"),
+    ("Leertaste", "Vorschau ein und aus"),
+    ("Tippen", "Suchen"),
+    ("⌘P", "Anheften oder lösen"),
+    ("⌫", "Eintrag entfernen"),
+    ("esc", "Zurück oder schließen"),
 ]
 
 func style(_ size: CGFloat, _ weight: NSFont.Weight, _ color: NSColor, lineSpacing: CGFloat = 0) -> [NSAttributedString.Key: Any] {
@@ -77,30 +112,69 @@ func draw(_ text: NSAttributedString, x: CGFloat, y: CGFloat, width: CGFloat) ->
     return textHeight
 }
 
+func symbol(_ name: String, in rect: NSRect, color: NSColor) {
+    let configuration = NSImage.SymbolConfiguration(pointSize: rect.height * 0.5, weight: .semibold)
+    guard let base = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+        .withSymbolConfiguration(configuration) else { return }
+    // Symbole sind Vorlagenbilder. PDF kann nicht per Überblenden einfärben,
+    // deshalb erst in ein Bitmap (4-fach) zeichnen und dort färben.
+    let scale: CGFloat = 4
+    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(base.size.width * scale),
+                               pixelsHigh: Int(base.size.height * scale), bitsPerSample: 8, samplesPerPixel: 4,
+                               hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    rep.size = base.size
+    let previous = NSGraphicsContext.current
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+    let bounds = NSRect(origin: .zero, size: base.size)
+    base.draw(in: bounds)
+    color.set()
+    bounds.fill(using: .sourceAtop)
+    NSGraphicsContext.current = previous
+    let tinted = NSImage(size: base.size)
+    tinted.addRepresentation(rep)
+    let size = base.size
+    tinted.draw(in: NSRect(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2, width: size.width, height: size.height),
+                from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+}
+
+func header(title: String, subtitle: String) -> CGFloat {
+    let y: CGFloat = 58
+    icon?.draw(in: NSRect(x: margin - 10, y: y - 10, width: 92, height: 92), from: .zero,
+               operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+    draw(NSAttributedString(string: title, attributes: style(25, .bold, ink)), x: margin + 96, y: y + 10, width: 400)
+    draw(NSAttributedString(string: subtitle, attributes: style(13, .regular, muted)), x: margin + 96, y: y + 46, width: 400)
+    return y + 124
+}
+
+func footer(_ pageNumber: Int) {
+    let footerY = page.height - 64
+    NSColor(white: 0.88, alpha: 1).setFill()
+    NSRect(x: margin, y: footerY, width: page.width - 2 * margin, height: 0.5).fill()
+    draw(NSAttributedString(string: "Für Macs mit Apple-Chip oder Intel ab macOS 14 Sonoma  ·  Version \(version)\nAlles bleibt auf deinem Mac, nichts wird hochgeladen.",
+                            attributes: style(9.5, .regular, muted, lineSpacing: 2)),
+         x: margin, y: footerY + 12, width: page.width - 2 * margin - 40)
+    let number = NSAttributedString(string: "\(pageNumber) / 2", attributes: style(9.5, .medium, muted))
+    number.draw(at: NSPoint(x: page.width - margin - number.size().width, y: footerY + 12))
+}
+
 var box = page
 guard let context = CGContext(output as CFURL, mediaBox: &box, [
     kCGPDFContextTitle: "So richtest du Schnipsel ein",
     kCGPDFContextCreator: "Schnipsel",
 ] as CFDictionary) else { fatalError("PDF konnte nicht angelegt werden") }
 
-context.beginPDFPage(nil)
-// Von oben nach unten zeichnen.
-context.translateBy(x: 0, y: page.height)
-context.scaleBy(x: 1, y: -1)
-NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+func beginPage() {
+    context.beginPDFPage(nil)
+    // Von oben nach unten zeichnen.
+    context.translateBy(x: 0, y: page.height)
+    context.scaleBy(x: 1, y: -1)
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+}
 
-// Kopf
-var y: CGFloat = 58
-icon?.draw(in: NSRect(x: margin - 10, y: y - 10, width: 92, height: 92), from: .zero,
-           operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-draw(NSAttributedString(string: "So richtest du Schnipsel ein", attributes: style(25, .bold, ink)),
-     x: margin + 96, y: y + 10, width: 400)
-draw(NSAttributedString(string: "Dein Zwischenablage-Verlauf auf ⌘1 – in zwei Minuten startklar.",
-                        attributes: style(13, .regular, muted)),
-     x: margin + 96, y: y + 46, width: 400)
-y += 124
+// MARK: Seite 1 – Einrichtung
 
-// Schritte
+beginPage()
+var y = header(title: "So richtest du Schnipsel ein", subtitle: "Dein Zwischenablage-Verlauf auf ⌘1 – in zwei Minuten startklar.")
 let textX = margin + 42
 let textWidth = page.width - textX - margin
 for (index, step) in steps.enumerated() {
@@ -112,30 +186,75 @@ for (index, step) in steps.enumerated() {
     digit.draw(at: NSPoint(x: badge.midX - digitSize.width / 2, y: badge.midY - digitSize.height / 2))
 
     var offset = y + 3
-    offset += draw(NSAttributedString(string: step.title, attributes: style(15, .semibold, ink)),
-                   x: textX, y: offset, width: textWidth)
+    offset += draw(NSAttributedString(string: step.title, attributes: style(15, .semibold, ink)), x: textX, y: offset, width: textWidth)
     offset += 6
     offset += draw(rich(step.body), x: textX, y: offset, width: textWidth)
-
     if let note = step.note {
         offset += 10
         let noteText = rich(note, size: 11, color: muted)
         let noteBox = NSRect(x: textX, y: offset, width: textWidth, height: height(of: noteText, width: textWidth - 24) + 16)
-        NSColor(white: 0.955, alpha: 1).setFill()
+        tile.setFill()
         NSBezierPath(roundedRect: noteBox, xRadius: 8, yRadius: 8).fill()
         draw(noteText, x: textX + 12, y: noteBox.minY + 8, width: textWidth - 24)
         offset += noteBox.height
     }
     y = offset + 28
 }
+footer(1)
+context.endPDFPage()
 
-// Fuß
-let footerY = page.height - 64
-NSColor(white: 0.88, alpha: 1).setFill()
-NSRect(x: margin, y: footerY, width: page.width - 2 * margin, height: 0.5).fill()
-draw(NSAttributedString(string: "Für Macs mit Apple-Chip oder Intel ab macOS 14 Sonoma  ·  Version \(version)\nAlles bleibt auf deinem Mac, nichts wird hochgeladen.",
-                        attributes: style(9.5, .regular, muted, lineSpacing: 2)),
-     x: margin, y: footerY + 12, width: page.width - 2 * margin)
+// MARK: Seite 2 – Funktionen
 
+beginPage()
+y = header(title: "Was Schnipsel kann", subtitle: "Alles Wichtige auf einen Blick.")
+y -= 14
+let columnGap: CGFloat = 22
+let columnWidth = (page.width - 2 * margin - columnGap) / 2
+var rowHeights: [CGFloat] = []
+for row in stride(from: 0, to: features.count, by: 2) {
+    var tallest: CGFloat = 0
+    for column in 0..<2 where row + column < features.count {
+        let (name, title, body) = features[row + column]
+        let x = margin + CGFloat(column) * (columnWidth + columnGap)
+        let iconBox = NSRect(x: x, y: y, width: 30, height: 30)
+        accent.withAlphaComponent(0.12).setFill()
+        NSBezierPath(roundedRect: iconBox, xRadius: 8, yRadius: 8).fill()
+        symbol(name, in: iconBox, color: accent)
+        let textLeft = x + 42
+        let width = columnWidth - 42
+        var offset = y + 1
+        offset += draw(NSAttributedString(string: title, attributes: style(12.5, .semibold, ink)), x: textLeft, y: offset, width: width)
+        offset += 2
+        offset += draw(NSAttributedString(string: body, attributes: style(10.5, .regular, muted, lineSpacing: 2)),
+                       x: textLeft, y: offset, width: width)
+        tallest = max(tallest, offset - y)
+    }
+    rowHeights.append(tallest)
+    y += tallest + 18
+}
+
+// Tastenübersicht
+y += 4
+draw(NSAttributedString(string: "Tastenkürzel im Verlauf", attributes: style(13, .semibold, ink)), x: margin, y: y, width: 300)
+y += 26
+let tableColumnWidth = (page.width - 2 * margin - columnGap) / 2
+for (index, (keys, action)) in shortcuts.enumerated() {
+    let column = index < 5 ? 0 : 1
+    let row = index < 5 ? index : index - 5
+    let x = margin + CGFloat(column) * (tableColumnWidth + columnGap)
+    let rowY = y + CGFloat(row) * 24
+    let keyText = NSAttributedString(string: keys, attributes: style(10.5, .semibold, ink))
+    let keyBox = NSRect(x: x, y: rowY, width: max(30, keyText.size().width + 14), height: 19)
+    tile.setFill()
+    NSBezierPath(roundedRect: keyBox, xRadius: 5, yRadius: 5).fill()
+    NSColor(white: 0.85, alpha: 1).setStroke()
+    let outline = NSBezierPath(roundedRect: keyBox.insetBy(dx: 0.25, dy: 0.25), xRadius: 5, yRadius: 5)
+    outline.lineWidth = 0.5
+    outline.stroke()
+    keyText.draw(at: NSPoint(x: keyBox.midX - keyText.size().width / 2, y: keyBox.midY - keyText.size().height / 2))
+    NSAttributedString(string: action, attributes: style(10.5, .regular, muted))
+        .draw(at: NSPoint(x: x + 84, y: rowY + 2))
+}
+footer(2)
 context.endPDFPage()
 context.closePDF()

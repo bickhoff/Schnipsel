@@ -35,16 +35,24 @@ if security find-identity -p codesigning | grep -q '"Schnipsel"'; then
 fi
 codesign --force --sign "$IDENTITY" "$APP"
 
-# Installationspaket: App, Verknüpfung zu „Programme“ und eine Anleitung.
+# Installationspaket: App, Verknüpfung zu „Programme“, Anleitung und gestaltetes Fenster.
+# Fensterlayout und Hintergrund stammen aus Resources/dmg/DS_Store, das einmalig mit Finder
+# erstellt wurde. Es verweist auf den Laufwerksnamen, daher muss VOLUME so bleiben.
+VOLUME="Schnipsel Installation"
 STAGE=build/dmg
 DMG="build/Schnipsel-$VERSION.dmg"
 rm -rf "$STAGE" build/Schnipsel*.dmg
-mkdir -p "$STAGE"
+mkdir -p "$STAGE/.background"
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Programme"
 swift Tools/make_guide.swift "$STAGE/So richtest du Schnipsel ein.pdf" \
     "$APP/Contents/Resources/AppIcon.icns" "$VERSION"
-hdiutil create -volname "Schnipsel $VERSION" -srcfolder "$STAGE" -format UDZO -quiet "$DMG"
+swift Tools/make_dmg_background.swift build/background
+tiffutil -cathidpicheck build/background/background.png build/background/background@2x.png \
+    -out "$STAGE/.background/background.tiff" 2>/dev/null
+rm -rf build/background
+cp Resources/dmg/DS_Store "$STAGE/.DS_Store"
+hdiutil create -volname "$VOLUME" -srcfolder "$STAGE" -fs HFS+ -format UDZO -quiet "$DMG"
 rm -rf "$STAGE"
 
 echo "Fertig: $APP und $DMG"
