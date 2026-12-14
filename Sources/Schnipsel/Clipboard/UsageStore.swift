@@ -44,7 +44,7 @@ final class UsageStore {
 
     func reset() {
         events = []
-        queue.async { [log] in log.delete() }
+        queue.async { @Sendable [log] in log.delete() }
     }
 
     /// Nur für Vorführung und Standbilder.
@@ -57,9 +57,11 @@ final class UsageStore {
         events.append(event)
         if events.count > UsageLog.limit { events.removeFirst(events.count - UsageLog.limit) }
         // Sammeln und höchstens alle paar Sekunden schreiben.
+        // @Sendable, sonst erbt der Block die Isolation des MainActor und
+        // Swift 6 bricht ab, wenn er auf der eigenen Warteschlange läuft.
         pendingSave?.cancel()
         let snapshot = events
-        let work = DispatchWorkItem { [log] in log.save(snapshot) }
+        let work = DispatchWorkItem { @Sendable [log] in log.save(snapshot) }
         pendingSave = work
         queue.asyncAfter(deadline: .now() + 3, execute: work)
     }
@@ -68,6 +70,6 @@ final class UsageStore {
         guard let pendingSave else { return }
         pendingSave.cancel()
         let snapshot = events
-        queue.sync { [log] in log.save(snapshot) }
+        queue.sync { @Sendable [log] in log.save(snapshot) }
     }
 }

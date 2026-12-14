@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an Schnipsel. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Versionen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.6.1] – 2026-12-14
+
+### Behoben
+- Absturz kurz nach dem Start, sobald etwas kopiert wurde (seit 1.5.3). Das Speichern der Statistik und des Bildschirmfoto-Index lief im Hintergrund mit der Isolation des Hauptthreads, was Swift 6 zur Laufzeit abbricht. Dasselbe betraf die Rückmeldung von Touch ID.
+
 ## [1.6.0] – 2026-12-14
 
 ### Neu
@@ -73,6 +78,7 @@ Alle nennenswerten Änderungen an Schnipsel. Das Format folgt [Keep a Changelog]
 
 Erste veröffentlichte Version: Verlauf auf <kbd>⌘1</kbd>, Einfügen mit <kbd>1</kbd>–<kbd>9</kbd>, Suche, Vorschau, Texterkennung, Anheften, Ziehen & Ablegen, Liquid Glass.
 
+[1.6.1]: ../../releases/tag/v1.6.1
 [1.6.0]: ../../releases/tag/v1.6.0
 [1.5.3]: ../../releases/tag/v1.5.3
 [1.5.2]: ../../releases/tag/v1.5.2

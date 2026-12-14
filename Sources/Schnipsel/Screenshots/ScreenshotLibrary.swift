@@ -384,7 +384,8 @@ final class ScreenshotLibrary {
         pendingSave?.cancel()
         let snapshot = Array(cache.values)
         let url = cacheURL
-        let work = DispatchWorkItem {
+        // @Sendable: läuft im Hintergrund, darf also nicht die Isolation des MainActor erben.
+        let work = DispatchWorkItem { @Sendable in
             guard let data = try? JSONEncoder().encode(snapshot) else { return }
             try? data.write(to: url, options: .atomic)
             try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
