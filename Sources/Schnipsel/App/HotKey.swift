@@ -27,7 +27,7 @@ struct KeyCombo: Codable, Equatable {
         guard carbon != 0 else { return nil }
         if event.modifierFlags.contains(.shift) { carbon |= UInt32(shiftKey) }
 
-        let named: [Int: String] = [kVK_Space: "Leertaste", kVK_Return: "↩", kVK_Tab: "⇥",
+        let named: [Int: String] = [kVK_Space: String(localized: "Leertaste"), kVK_Return: "↩", kVK_Tab: "⇥",
                                     kVK_LeftArrow: "←", kVK_RightArrow: "→",
                                     kVK_UpArrow: "↑", kVK_DownArrow: "↓"]
         let characters = event.characters(byApplyingModifiers: [])?.uppercased() ?? ""

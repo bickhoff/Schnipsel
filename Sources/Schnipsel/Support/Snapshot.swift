@@ -6,6 +6,10 @@ import SwiftUI
 /// Bildschirmaufnahme zu prüfen. Liquid Glass erscheint dabei nur angenähert.
 @MainActor
 enum Snapshot {
+    private static var de: Bool { AppLanguage.isGerman }
+    static var demoAddress: String { de ? "Musterstraße 12, 10115 Berlin" : "1 Infinite Loop, Cupertino, CA 95014" }
+    private static var demoQuery: String { de ? "rech" : "inv" }
+
     static func render(store: HistoryStore, to folder: URL) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let items = store.items
@@ -17,8 +21,8 @@ enum Snapshot {
             ("03-hover", .light, { $0.selection = 3; $0.hovered = 3; $0.pointerX = 380 }),
             ("04-einfuegen", .dark, { $0.selection = 1; $0.pastingID = items[1].id }),
             ("05-suche", .light, { model in
-                model.query = "rech"
-                model.displayed = store.filtered(SearchQuery("rech"))
+                model.query = demoQuery
+                model.displayed = store.filtered(SearchQuery(demoQuery))
             }),
             ("06-gescrollt", .dark, { model in
                 model.listHeight = model.maxListHeight
@@ -89,8 +93,8 @@ enum Snapshot {
     /// Rückblick mit erfundenen, gleichmäßig verteilten Beispieldaten.
     private static func renderDashboard(to url: URL) {
         let usage = UsageStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent("schnipsel-usage-demo"), seed: [])
-        let apps: [(String, String)] = [("Safari", "com.apple.Safari"), ("Mail", "com.apple.mail"), ("Notizen", "com.apple.Notes"),
-                                        ("Terminal", "com.apple.Terminal"), ("Nachrichten", "com.apple.MobileSMS")]
+        let apps: [(String, String)] = [("Safari", "com.apple.Safari"), ("Mail", "com.apple.mail"), (de ? "Notizen" : "Notes", "com.apple.Notes"),
+                                        ("Terminal", "com.apple.Terminal"), (de ? "Nachrichten" : "Messages", "com.apple.MobileSMS")]
         let kinds: [ClipKind] = [.text, .text, .link, .code, .image, .text, .color]
         var events: [UsageEvent] = []
         for index in 0..<420 {
@@ -98,7 +102,7 @@ enum Snapshot {
             let app = apps[index * 7 % apps.count]
             events.append(UsageEvent(action: index % 3 == 0 ? .paste : .copy, date: date, kind: kinds[index % kinds.count],
                                      app: app.0, bundleID: app.1, characters: 120 + index % 300,
-                                     fingerprint: index % 5 == 0 ? "fav" : "x\(index)", preview: "Musterstraße 12, 10115 Berlin"))
+                                     fingerprint: index % 5 == 0 ? "fav" : "x\(index)", preview: demoAddress))
         }
         usage.replace(with: events.sorted { $0.date < $1.date })
         let content = DashboardView(usage: usage, showsFinalState: true)
@@ -116,7 +120,7 @@ enum Snapshot {
     private static func renderLibrary(to url: URL, scheme: ColorScheme) {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("schnipsel-library-demo")
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let samples: [(ScreenshotCategory, String, NSColor, [String], Double)] = [
+        let samples: [(ScreenshotCategory, String, NSColor, [String], Double)] = de ? [
             (.receipt, "Rechnung Studio Nord", .white, ["Rechnung Nr. 4711", "Betrag: 1.240,00 €"], 0.2),
             (.code, "Swift-Fehler im Build", NSColor(white: 0.12, alpha: 1), ["func greet() -> String {", "  return \"Hallo\"", "}"], 0.4),
             (.chat, "Treffen am Donnerstag", NSColor(calibratedRed: 0.93, green: 0.96, blue: 0.93, alpha: 1), ["Passt dir Donnerstag?", "Ja, 14 Uhr!"], 1.3),
@@ -125,6 +129,15 @@ enum Snapshot {
             (.mail, "Angebot für Projekt", .white, ["Von: Anna", "Betreff: Angebot"], 3.1),
             (.design, "Farbpalette Entwurf", NSColor(calibratedRed: 0.98, green: 0.92, blue: 0.95, alpha: 1), ["Primär", "Sekundär"], 26),
             (.receipt, "Kassenbon Bäckerei", .white, ["Bäckerei Krume", "Summe 7,40 €"], 30),
+        ] : [
+            (.receipt, "Invoice Studio North", .white, ["Invoice No. 4711", "Amount: $1,240.00"], 0.2),
+            (.code, "Swift build error", NSColor(white: 0.12, alpha: 1), ["func greet() -> String {", "  return \"Hello\"", "}"], 0.4),
+            (.chat, "Meeting on Thursday", NSColor(calibratedRed: 0.93, green: 0.96, blue: 0.93, alpha: 1), ["Does Thursday work?", "Yes, 2 pm!"], 1.3),
+            (.web, "Apple Design Guidelines", NSColor(calibratedRed: 0.96, green: 0.97, blue: 1, alpha: 1), ["Human Interface Guidelines", "Designing for macOS"], 1.6),
+            (.error, "Connection failed", NSColor(calibratedRed: 1, green: 0.97, blue: 0.9, alpha: 1), ["Error 503", "Server unreachable"], 2.4),
+            (.mail, "Project proposal", .white, ["From: Anna", "Subject: Proposal"], 3.1),
+            (.design, "Color palette draft", NSColor(calibratedRed: 0.98, green: 0.92, blue: 0.95, alpha: 1), ["Primary", "Secondary"], 26),
+            (.receipt, "Bakery receipt", .white, ["Crumb Bakery", "Total $7.40"], 30),
         ]
         var records: [ScreenshotRecord] = []
         for (index, sample) in samples.enumerated() {
@@ -200,9 +213,9 @@ enum Snapshot {
             .draw(in: NSRect(origin: .zero, size: size), angle: -90)
         let ink = NSColor(white: 0.12, alpha: 1)
         let lines: [(String, CGFloat, NSFont.Weight, CGFloat)] = [
-            ("Rechnung Nr. 4711", 54, .bold, 250),
-            ("Studio Nord · Gestaltung", 30, .regular, 190),
-            ("Betrag: 1.240,00 € · fällig am 20.12.", 30, .medium, 120),
+            (de ? "Rechnung Nr. 4711" : "Invoice No. 4711", 54, .bold, 250),
+            (de ? "Studio Nord · Gestaltung" : "Studio North · Design", 30, .regular, 190),
+            (de ? "Betrag: 1.240,00 € · fällig am 20.12." : "Amount: $1,240.00 · due Dec 20", 30, .medium, 120),
         ]
         for (text, size, weight, y) in lines {
             NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: size, weight: weight),

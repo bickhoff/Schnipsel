@@ -177,7 +177,7 @@ struct SettingsView: View {
     }
 
     private var storageSummary: String {
-        let count = store.items.count == 1 ? "1 Eintrag" : "\(store.items.count.formatted()) Einträge"
+        let count = store.items.count == 1 ? String(localized: "1 Eintrag") : String(localized: "\(store.items.count.formatted()) Einträge")
         guard let diskUsage else { return count }
         return count + " · " + ByteCountFormatter.string(fromByteCount: diskUsage, countStyle: .file)
     }
@@ -202,7 +202,7 @@ private struct ShortcutRecorder: View {
         Button {
             isRecording ? stop() : start()
         } label: {
-            Text(isRecording ? "Tasten drücken … (esc)" : combo.display)
+            Text(isRecording ? String(localized: "Tasten drücken … (esc)") : combo.display)
                 .font(.system(.body, design: .rounded).weight(.semibold))
                 .frame(minWidth: 70)
                 .contentTransition(.opacity)

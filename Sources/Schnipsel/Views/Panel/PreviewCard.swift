@@ -107,14 +107,15 @@ struct PreviewCard: View {
         case .text, .code:
             let words = text.split(whereSeparator: \.isWhitespace).count
             let lines = text.split(whereSeparator: \.isNewline).count
-            let label = item.kind == .code ? "Code" : "Text"
+            let label = item.kind == .code ? String(localized: "Code") : String(localized: "Text")
             // Bei sehr langen Texten liegt nur der Anfang vor, dann keine Wörter zählen.
             guard item.characterCount <= text.count else { return label }
-            return "\(label) · \(words.formatted()) Wörter · \(lines.formatted()) \(lines == 1 ? "Zeile" : "Zeilen")"
-        case .link: return "Link"
-        case .color: return "Farbe"
-        case .image: return "Bild"
-        case .files: return item.filePaths.count == 1 ? "Datei" : "\(item.filePaths.count) Dateien"
+            let lineCount = lines == 1 ? String(localized: "1 Zeile") : String(localized: "\(lines.formatted()) Zeilen")
+            return String(localized: "\(label) · \(words.formatted()) Wörter · \(lineCount)")
+        case .link: return String(localized: "Link")
+        case .color: return String(localized: "Farbe")
+        case .image: return String(localized: "Bild")
+        case .files: return item.filePaths.count == 1 ? String(localized: "Datei") : String(localized: "\(item.filePaths.count) Dateien")
         }
     }
 }
@@ -260,7 +261,8 @@ private struct ImageDetail: View {
 
     private var recognizedTextList: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Label(finished ? "Erkannter Text · \(shownLines.count) \(shownLines.count == 1 ? "Zeile" : "Zeilen")" : "Text wird erkannt …",
+            Label(finished ? (shownLines.count == 1 ? String(localized: "Erkannter Text · 1 Zeile") : String(localized: "Erkannter Text · \(shownLines.count) Zeilen"))
+                           : String(localized: "Text wird erkannt …"),
                   systemImage: "text.viewfinder")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(finished ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
@@ -301,7 +303,7 @@ private struct ColorDetail: View {
                     value("RGB", "\(byte(color.red)), \(byte(color.green)), \(byte(color.blue))")
                     value("HSL", hsl(color.red, color.green, color.blue))
                     if color.alpha < 1 {
-                        value("Deckkraft", "\(Int((color.alpha * 100).rounded())) %")
+                        value(String(localized: "Deckkraft"), "\(Int((color.alpha * 100).rounded())) %")
                     }
                 }
                 .padding(.top, 6)

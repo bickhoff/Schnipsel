@@ -51,10 +51,10 @@ struct ScreenshotInspector: View {
                 }
 
                 HStack(spacing: 8) {
-                    action("Kopieren", "doc.on.doc") { library.copyImage(record) }
+                    action(String(localized: "Kopieren"), "doc.on.doc") { library.copyImage(record) }
                     action("Finder", "folder") { library.reveal(record) }
-                    action("Öffnen", "arrow.up.forward.square") { library.open(record) }
-                    action("Löschen", "trash", role: .destructive) {
+                    action(String(localized: "Öffnen"), "arrow.up.forward.square") { library.open(record) }
+                    action(String(localized: "Löschen"), "trash", role: .destructive) {
                         library.moveToTrash(record)
                         close()
                     }
@@ -66,7 +66,7 @@ struct ScreenshotInspector: View {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 6, alignment: .leading)],
                                   alignment: .leading, spacing: 6) {
                             ForEach(labels, id: \.self) { label in
-                                Text(label)
+                                Text(ImageLabel.localized(label))
                                     .font(.system(size: 11, weight: .medium))
                                     .lineLimit(1)
                                     .padding(.horizontal, 9)

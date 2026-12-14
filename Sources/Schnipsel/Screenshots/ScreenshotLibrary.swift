@@ -11,20 +11,20 @@ enum ScreenshotCategory: String, CaseIterable, Codable, Identifiable {
 
     var title: String {
         switch self {
-        case .code: "Code & Terminal"
-        case .chat: "Chats & Nachrichten"
-        case .mail: "E-Mails"
-        case .document: "Dokumente & Notizen"
-        case .receipt: "Rechnungen & Belege"
-        case .web: "Websites & Artikel"
-        case .social: "Social Media"
-        case .design: "Design & Grafik"
-        case .map: "Karten & Orte"
-        case .calendar: "Termine & Kalender"
-        case .error: "Fehlermeldungen"
-        case .settings: "Einstellungen & System"
-        case .photo: "Fotos & Bilder"
-        case .other: "Sonstiges"
+        case .code: String(localized: "Code & Terminal")
+        case .chat: String(localized: "Chats & Nachrichten")
+        case .mail: String(localized: "E-Mails")
+        case .document: String(localized: "Dokumente & Notizen")
+        case .receipt: String(localized: "Rechnungen & Belege")
+        case .web: String(localized: "Websites & Artikel")
+        case .social: String(localized: "Social Media")
+        case .design: String(localized: "Design & Grafik")
+        case .map: String(localized: "Karten & Orte")
+        case .calendar: String(localized: "Termine & Kalender")
+        case .error: String(localized: "Fehlermeldungen")
+        case .settings: String(localized: "Einstellungen & System")
+        case .photo: String(localized: "Fotos & Bilder")
+        case .other: String(localized: "Sonstiges")
         }
     }
 
@@ -87,7 +87,7 @@ struct ScreenshotRecord: Codable, Identifiable, Equatable {
 
     /// Worin die Suche sucht.
     var searchKey: String {
-        SearchQuery.fold([title ?? "", text ?? "", (labels ?? []).joined(separator: " "), category?.title ?? "",
+        SearchQuery.fold([title ?? "", text ?? "", (labels ?? []).joined(separator: " "), (labels ?? []).map(ImageLabel.localized).joined(separator: " "), category?.title ?? "",
                           url.lastPathComponent].joined(separator: "\n"))
     }
 }
@@ -315,7 +315,7 @@ final class ScreenshotLibrary {
 
             Antworte in genau zwei Zeilen:
             Kategorie: <eine der Kategorien>
-            Titel: <höchstens 6 Wörter auf Deutsch>
+            Titel: <höchstens 6 Wörter auf \(AppLanguage.name)>
             """
         guard let answer = try? await Intelligence.ask(prompt) else { return nil }
         var category: ScreenshotCategory?

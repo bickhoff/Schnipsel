@@ -64,9 +64,9 @@ struct ClipRow: View, @preconcurrency Equatable {
                 if isHovered && !isPasting {
                     HStack(spacing: 4) {
                         RowButton(symbol: item.isPinned ? "pin.slash" : "pin",
-                                  help: item.isPinned ? "Lösen (⌘P)" : "Anheften (⌘P)",
+                                  help: item.isPinned ? String(localized: "Lösen (⌘P)") : String(localized: "Anheften (⌘P)"),
                                   tint: .accentColor, action: onPin)
-                        RowButton(symbol: "xmark", help: "Aus dem Verlauf entfernen (⌫)", tint: .red, action: onDelete)
+                        RowButton(symbol: "xmark", help: String(localized: "Aus dem Verlauf entfernen (⌫)"), tint: .red, action: onDelete)
                     }
                     .transition(.blurReplace)
                 } else if isSelected && !isPasting {
@@ -174,8 +174,8 @@ struct ClipRow: View, @preconcurrency Equatable {
             if text.hasSuffix("/") { text.removeLast() }
             return text
         case .image:
-            guard let text = item.recognizedText else { return "Bild" }
-            return "„" + text.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(80) + "“"
+            guard let text = item.recognizedText else { return String(localized: "Bild") }
+            return String(localized: "„\(String(text.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(80)))“")
         default:
             return item.preview
         }
@@ -368,7 +368,6 @@ struct MetaLine: View {
 
     private static let relative: RelativeDateTimeFormatter = {
         let formatter = RelativeDateTimeFormatter()
-        formatter.locale = Locale(identifier: "de_DE")
         formatter.unitsStyle = .short
         return formatter
     }()
@@ -396,27 +395,27 @@ struct MetaLine: View {
 
     private var description: String {
         let age = Date().timeIntervalSince(item.date)
-        let when = age < 45 ? "gerade eben" : Self.relative.localizedString(for: item.date, relativeTo: Date())
+        let when = age < 45 ? String(localized: "gerade eben") : Self.relative.localizedString(for: item.date, relativeTo: Date())
         var details: [String] = switch item.kind {
         case .image: ["\(item.pixelWidth) × \(item.pixelHeight)"]
-        case .files: [item.filePaths.count == 1 ? "1 Datei" : "\(item.filePaths.count) Dateien"]
-        case .link: ["Link"]
-        case .color: ["Farbe"]
-        default: [item.characterCount == 1 ? "1 Zeichen" : "\(item.characterCount.formatted()) Zeichen"]
+        case .files: [item.filePaths.count == 1 ? String(localized: "1 Datei") : String(localized: "\(item.filePaths.count) Dateien")]
+        case .link: [String(localized: "Link")]
+        case .color: [String(localized: "Farbe")]
+        default: [item.characterCount == 1 ? String(localized: "1 Zeichen") : String(localized: "\(item.characterCount.formatted()) Zeichen")]
         }
         if isRecognizing {
-            details.append("Text wird erkannt …")
+            details.append(String(localized: "Text wird erkannt …"))
         } else if item.recognizedText != nil {
-            details.append("Text erkannt")
+            details.append(String(localized: "Text erkannt"))
         }
         if isHidden {
-            details = [item.isSecret ? "Im Schlüsselbund" : "Mit Touch ID geschützt"]
+            details = [item.isSecret ? String(localized: "Im Schlüsselbund") : String(localized: "Mit Touch ID geschützt")]
         } else if item.oneTimeCode != nil {
-            details = ["Einmalcode"]
+            details = [String(localized: "Einmalcode")]
         } else if let result = item.mathResult {
             details.append("= " + MathExpression.format(result))
         }
-        let source = item.isRemote ? (item.sourceApp ?? "Anderes Gerät") : item.sourceApp
+        let source = (item.isRemote ? (item.sourceApp ?? SourceName.otherDevice) : item.sourceApp).map(SourceName.localized)
         return ([source, when].compactMap { $0 } + details).joined(separator: " · ")
     }
 }

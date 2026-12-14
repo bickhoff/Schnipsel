@@ -99,7 +99,7 @@ struct LibraryContent: View {
                 Text(filter.title)
                     .font(.system(size: 26, weight: .bold, design: .rounded))
                     .contentTransition(.opacity)
-                Text(count == 1 ? "1 Bildschirmfoto" : "\(count.formatted()) Bildschirmfotos")
+                Text(count == 1 ? String(localized: "1 Bildschirmfoto") : String(localized: "\(count.formatted()) Bildschirmfotos"))
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
                     .contentTransition(.numericText(value: Double(count)))
@@ -113,8 +113,7 @@ struct LibraryContent: View {
     /// Nach Zeit gruppiert: Heute, Gestern, Diese Woche, dann Monate.
     private static let monthFormatter: DateFormatter = {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "de_DE")
-        formatter.dateFormat = "LLLL yyyy"
+        formatter.setLocalizedDateFormatFromTemplate("LLLL yyyy")
         return formatter
     }()
 
@@ -129,9 +128,9 @@ struct LibraryContent: View {
         var result: [(title: String, records: [ScreenshotRecord])] = []
         for record in records {
             let title: String
-            if record.date >= today { title = "Heute" }
-            else if record.date >= yesterday { title = "Gestern" }
-            else if record.date > weekAgo { title = "Diese Woche" }
+            if record.date >= today { title = String(localized: "Heute") }
+            else if record.date >= yesterday { title = String(localized: "Gestern") }
+            else if record.date > weekAgo { title = String(localized: "Diese Woche") }
             else {
                 if record.date < monthStart || monthTitle.isEmpty {
                     monthStart = calendar.dateInterval(of: .month, for: record.date)?.start ?? record.date

@@ -143,7 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 return
             }
             guard data.count <= 60_000_000, var result = Capture.image(data).makeItem() else { return }
-            result.item.sourceApp = "Bildschirmfoto"
+            result.item.sourceApp = SourceName.screenshot
             result.item.sourceBundleID = "com.apple.screenshot.launcher"
             DispatchQueue.main.async {
                 guard let self else { return }
@@ -195,7 +195,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let texts = pages.map(TextRecognizer.recognize(imageData:))
             guard var image = Capture.image(pages[0]).makeItem() else { return }
-            image.item.sourceApp = "iPhone-Kamera"
+            image.item.sourceApp = SourceName.camera
             image.item.remote = true
             image.item.ocrText = texts[0]
             let fullText = texts.filter { !$0.isEmpty }.joined(separator: "\n\n")
@@ -207,7 +207,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 var selected = image.item.id
                 if !fullText.isEmpty {
                     var text = ClipItem.text(fullText)
-                    text.sourceApp = "iPhone-Kamera"
+                    text.sourceApp = SourceName.camera
                     text.remote = true
                     withAnimation(.smooth(duration: 0.3)) { self.store.add(text, blob: text.blobName == nil ? nil : Data(fullText.utf8)) }
                     selected = text.id
@@ -247,17 +247,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        add("Verlauf zeigen    \(preferences.hotKey.display)", #selector(showPanel), to: menu)
+        add(String(localized: "Verlauf zeigen    \(preferences.hotKey.display)"), #selector(showPanel), to: menu)
         menu.addItem(.separator())
-        add("Bildschirmfotos …", #selector(showLibrary), to: menu)
-        add("Mit iPhone scannen …", #selector(scanWithPhone), to: menu)
-        add("Rückblick …", #selector(showDashboard), to: menu)
+        add(String(localized: "Bildschirmfotos …"), #selector(showLibrary), to: menu)
+        add(String(localized: "Mit iPhone scannen …"), #selector(scanWithPhone), to: menu)
+        add(String(localized: "Rückblick …"), #selector(showDashboard), to: menu)
         menu.addItem(.separator())
-        add("Aufzeichnung pausieren", #selector(togglePause), to: menu).state = monitor.isPaused ? .on : .off
-        add("Verlauf löschen", #selector(clearHistory), to: menu)
+        add(String(localized: "Aufzeichnung pausieren"), #selector(togglePause), to: menu).state = monitor.isPaused ? .on : .off
+        add(String(localized: "Verlauf löschen"), #selector(clearHistory), to: menu)
         menu.addItem(.separator())
-        add("Einstellungen …", #selector(showSettings), to: menu, key: ",")
-        add("Schnipsel beenden", #selector(NSApplication.terminate(_:)), to: menu, key: "q").target = NSApp
+        add(String(localized: "Einstellungen …"), #selector(showSettings), to: menu, key: ",")
+        add(String(localized: "Schnipsel beenden"), #selector(NSApplication.terminate(_:)), to: menu, key: "q").target = NSApp
     }
 
     @discardableResult
@@ -271,14 +271,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func makeMainMenu() {
         let main = NSMenu()
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "Schnipsel beenden", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        let editMenu = NSMenu(title: "Bearbeiten")
-        editMenu.addItem(withTitle: "Kopieren", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        editMenu.addItem(withTitle: "Einsetzen", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        editMenu.addItem(withTitle: "Alles auswählen", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
-        let windowMenu = NSMenu(title: "Fenster")
-        windowMenu.addItem(withTitle: "Schließen", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        windowMenu.addItem(withTitle: "Minimieren", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        appMenu.addItem(withTitle: String(localized: "Schnipsel beenden"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let editMenu = NSMenu(title: String(localized: "Bearbeiten"))
+        editMenu.addItem(withTitle: String(localized: "Kopieren"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: String(localized: "Einsetzen"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: String(localized: "Alles auswählen"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let windowMenu = NSMenu(title: String(localized: "Fenster"))
+        windowMenu.addItem(withTitle: String(localized: "Schließen"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        windowMenu.addItem(withTitle: String(localized: "Minimieren"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
         for submenu in [appMenu, editMenu, windowMenu] {
             let item = NSMenuItem()
             item.submenu = submenu
@@ -312,7 +312,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let window = NSWindow(contentViewController: NSHostingController(rootView: DashboardView(usage: usage)))
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
             window.titlebarAppearsTransparent = true
-            window.title = "Rückblick"
+            window.title = String(localized: "Rückblick")
             window.isReleasedWhenClosed = false
             window.setContentSize(NSSize(width: 860, height: 760))
             window.center()
@@ -343,7 +343,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if libraryWindow == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: LibraryView(library: library)))
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
-            window.title = "Bildschirmfotos"
+            window.title = String(localized: "Bildschirmfotos")
             window.isReleasedWhenClosed = false
             window.setContentSize(NSSize(width: 1120, height: 760))
             window.center()
@@ -381,7 +381,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             let window = NSWindow(contentViewController: NSHostingController(rootView: view))
             window.styleMask = [.titled, .closable, .miniaturizable]
-            window.title = "Schnipsel – Einstellungen"
+            window.title = String(localized: "Schnipsel – Einstellungen")
             window.isReleasedWhenClosed = false
             window.center()
             settingsWindow = window
@@ -394,20 +394,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func runDemo() {
         store.clear()
+        for item in store.items { store.remove(id: item.id) } // auch Angeheftetes aus früheren Läufen
         preferences.visibleRows = 6
         let receipt = Snapshot.receiptImage()
+        // Beispiele in der Sprache der Oberfläche, damit Bildschirmfotos für die README stimmig sind.
+        let de = AppLanguage.isGerman
+        let notes = de ? "Notizen" : "Notes"
+        let preview = de ? "Vorschau" : "Preview"
         let samples: [(ClipItem, String, String, TimeInterval)] = [
-            (.text("Treffen wir uns Donnerstag um 14 Uhr? Ich bringe die Entwürfe mit."), "Mail", "com.apple.mail", 4),
-            (.image(png: receipt, width: 900, height: 360), "Vorschau", "com.apple.Preview", 60),
+            (.text(de ? "Treffen wir uns Donnerstag um 14 Uhr? Ich bringe die Entwürfe mit."
+                      : "Shall we meet on Thursday at 2 pm? I’ll bring the drafts."), "Mail", "com.apple.mail", 4),
+            (.image(png: receipt, width: 900, height: 360), preview, "com.apple.Preview", 60),
             (.text("https://developer.apple.com/design/human-interface-guidelines"), "Safari", "com.apple.Safari", 130),
-            (.text("func greet(name: String) -> String {\n    return \"Hallo, \\(name)!\"\n}"), "Terminal", "com.apple.Terminal", 620),
-            (.text("#FF9F0A"), "Vorschau", "com.apple.Preview", 1900),
+            (.text("func greet(name: String) -> String {\n    return \"\(de ? "Hallo" : "Hello"), \\(name)!\"\n}"), "Terminal", "com.apple.Terminal", 620),
+            (.text("#FF9F0A"), preview, "com.apple.Preview", 1900),
             (.files(["/System/Applications/Calculator.app"]), "Finder", "com.apple.finder", 4000),
-            (.text("Einkaufsliste: Hafermilch, Zitronen, Basilikum, gutes Brot"), "Notizen", "com.apple.Notes", 9000),
-            (.text("Die Präsentation liegt im geteilten Ordner unter Projekte/2026/Kickoff."), "Mail", "com.apple.mail", 20000),
+            (.text(de ? "Einkaufsliste: Hafermilch, Zitronen, Basilikum, gutes Brot"
+                      : "Shopping list: oat milk, lemons, basil, good bread"), notes, "com.apple.Notes", 9000),
+            (.text(de ? "Die Präsentation liegt im geteilten Ordner unter Projekte/2026/Kickoff."
+                      : "The presentation is in the shared folder under Projects/2026/Kickoff."), "Mail", "com.apple.mail", 20000),
             (.text("ssh deploy@staging.example.com -p 2222"), "Terminal", "com.apple.Terminal", 40000),
-            (.text("Musterstraße 12, 10115 Berlin"), "Notizen", "com.apple.Notes", 90000),
-            (.text("Danke für das schnelle Feedback, ich passe die Rechnung morgen an."), "Mail", "com.apple.mail", 120000),
+            (.text(Snapshot.demoAddress), notes, "com.apple.Notes", 90000),
+            (.text(de ? "Danke für das schnelle Feedback, ich passe die Rechnung morgen an."
+                      : "Thanks for the quick feedback, I’ll update the invoice tomorrow."), "Mail", "com.apple.mail", 120000),
         ]
         for (var item, app, bundleID, age) in samples.reversed() {
             item.sourceApp = app
@@ -418,7 +427,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 store.setOCRText(TextRecognizer.recognize(imageData: receipt), fingerprint: item.fingerprint)
             }
         }
-        if let address = store.items.first(where: { $0.text.hasPrefix("Musterstraße") }) {
+        if let address = store.items.first(where: { $0.text == Snapshot.demoAddress }) {
             store.togglePin(id: address.id)
         }
         store.flush()

@@ -2,6 +2,18 @@
 
 Alle nennenswerten Änderungen an Schnipsel. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Versionen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.6.0] – 2026-12-14
+
+### Neu
+- Englische Oberfläche: Schnipsel folgt der Systemsprache (Deutsch oder Englisch).
+- README auf Englisch, die deutsche Fassung liegt in `README.de.md`.
+- Die Anleitung in der DMG enthält eine englische und eine deutsche Fassung, der DMG-Hintergrund ist zweisprachig.
+- `Tools/localize.py` prüft, ob jeder Text im Code übersetzt ist.
+
+### Verbessert
+- Datums- und Prozentangaben richten sich nach den Regionseinstellungen.
+- Apple Intelligence schlägt Titel für Bildschirmfotos in der Sprache der Oberfläche vor.
+
 ## [1.5.3] – 2026-12-14
 
 ### Neu
@@ -61,6 +73,7 @@ Alle nennenswerten Änderungen an Schnipsel. Das Format folgt [Keep a Changelog]
 
 Erste veröffentlichte Version: Verlauf auf <kbd>⌘1</kbd>, Einfügen mit <kbd>1</kbd>–<kbd>9</kbd>, Suche, Vorschau, Texterkennung, Anheften, Ziehen & Ablegen, Liquid Glass.
 
+[1.6.0]: ../../releases/tag/v1.6.0
 [1.5.3]: ../../releases/tag/v1.5.3
 [1.5.2]: ../../releases/tag/v1.5.2
 [1.5.1]: ../../releases/tag/v1.5.1

@@ -53,9 +53,9 @@ struct Header: View {
                 ClearButton(action: actions.clear)
                     .transition(.blurReplace)
             }
-            IconButton(symbol: "camera", help: "Mit dem iPhone fotografieren oder Dokument scannen",
+            IconButton(symbol: "camera", help: String(localized: "Mit dem iPhone fotografieren oder Dokument scannen"),
                        nudge: .wiggle, action: actions.importFromCamera)
-            IconButton(symbol: "gearshape", help: "Einstellungen (⌘,)", nudge: .rotate, action: actions.openSettings)
+            IconButton(symbol: "gearshape", help: String(localized: "Einstellungen (⌘,)"), nudge: .rotate, action: actions.openSettings)
         }
         .padding(.leading, 20)
         .padding(.trailing, 12)
@@ -95,36 +95,36 @@ struct Footer: View {
             switch mode {
             case .list:
                 if count > 0 {
-                    Hint(keys: count > 1 ? "1–\(min(count, 9))" : "1", label: canPaste ? "Einfügen" : "Kopieren")
-                    Hint(keys: "␣", label: "Vorschau")
-                    Hint(keys: "⌘K", label: "Aktionen")
+                    Hint(keys: count > 1 ? "1–\(min(count, 9))" : "1", label: canPaste ? String(localized: "Einfügen") : String(localized: "Kopieren"))
+                    Hint(keys: "␣", label: String(localized: "Vorschau"))
+                    Hint(keys: "⌘K", label: String(localized: "Aktionen"))
                 }
                 Spacer()
-                Hint(keys: "esc", label: "Schließen")
+                Hint(keys: "esc", label: String(localized: "Schließen"))
             case .preview(let hasText):
-                Hint(keys: "↩", label: canPaste ? "Einfügen" : "Kopieren")
-                if hasText { Hint(keys: "⌥↩", label: "Als Text") }
-                Hint(keys: "⌘K", label: "Aktionen")
+                Hint(keys: "↩", label: canPaste ? String(localized: "Einfügen") : String(localized: "Kopieren"))
+                if hasText { Hint(keys: "⌥↩", label: String(localized: "Als Text")) }
+                Hint(keys: "⌘K", label: String(localized: "Aktionen"))
                 Spacer()
-                Hint(keys: "␣", label: "Zurück")
+                Hint(keys: "␣", label: String(localized: "Zurück"))
             case .palette:
-                Hint(keys: "↑↓", label: "Wählen")
-                Hint(keys: "↩", label: "Ausführen")
+                Hint(keys: "↑↓", label: String(localized: "Wählen"))
+                Hint(keys: "↩", label: String(localized: "Ausführen"))
                 Spacer()
-                Hint(keys: "esc", label: "Zurück")
+                Hint(keys: "esc", label: String(localized: "Zurück"))
             case .intelligence(let done):
-                if done { Hint(keys: "↩", label: canPaste ? "Ergebnis einfügen" : "Ergebnis kopieren") }
+                if done { Hint(keys: "↩", label: canPaste ? String(localized: "Ergebnis einfügen") : String(localized: "Ergebnis kopieren")) }
                 Spacer()
-                Hint(keys: "esc", label: "Zurück")
+                Hint(keys: "esc", label: String(localized: "Zurück"))
             case .qr:
-                Hint(keys: "⌘⇧A", label: "Per AirDrop")
+                Hint(keys: "⌘⇧A", label: String(localized: "Per AirDrop"))
                 Spacer()
-                Hint(keys: "esc", label: "Zurück")
+                Hint(keys: "esc", label: String(localized: "Zurück"))
             case .marked(let count):
-                Hint(keys: "↩", label: "\(count) als Stapel einfügen")
-                Hint(keys: "⇧↑↓", label: "Markieren")
+                Hint(keys: "↩", label: String(localized: "\(count) als Stapel einfügen"))
+                Hint(keys: "⇧↑↓", label: String(localized: "Markieren"))
                 Spacer()
-                Hint(keys: "esc", label: "Aufheben")
+                Hint(keys: "esc", label: String(localized: "Aufheben"))
             }
         }
         .animation(.smooth(duration: 0.2), value: mode)
@@ -278,7 +278,7 @@ struct EmptyState: View {
                 .padding(.bottom, 6)
             Text(query.isEmpty ? "Noch nichts kopiert" : "Keine Treffer")
                 .font(.system(size: 13.5, weight: .semibold))
-            Text(query.isEmpty ? "Kopiere etwas mit ⌘C – es erscheint hier." : "Für „\(query)“ gibt es nichts im Verlauf.")
+            Text(query.isEmpty ? String(localized: "Kopiere etwas mit ⌘C – es erscheint hier.") : String(localized: "Für „\(query)“ gibt es nichts im Verlauf."))
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)

@@ -160,7 +160,7 @@ final class HistoryStore {
         switch item.kind {
         case .image:
             if let url = blobURL(for: item), let provider = NSItemProvider(contentsOf: url) {
-                provider.suggestedName = "Schnipsel-Bild"
+                provider.suggestedName = String(localized: "Schnipsel-Bild")
                 return provider
             }
         case .files:

@@ -43,7 +43,8 @@ func render(scale: CGFloat) -> Data {
         attributed.draw(at: NSPoint(x: (640 - attributed.size().width) / 2, y: y))
     }
     text("Schnipsel", size: 26, weight: .bold, color: ink, y: 34)
-    text("Ziehe Schnipsel auf „Programme“ – fertig.", size: 13, weight: .regular, color: muted, y: 72)
+    text("Drag Schnipsel to Applications – done.", size: 13, weight: .regular, color: muted, y: 68)
+    text("Ziehe Schnipsel auf „Programme“ – fertig.", size: 12, weight: .regular, color: muted.withAlphaComponent(0.75), y: 87)
 
     // Gestrichelter Bogen von der App zu „Programme“, mit Pfeilspitze.
     let arrow = NSBezierPath()
@@ -66,7 +67,8 @@ func render(scale: CGFloat) -> Data {
     // Trennlinie und Hinweis zur Anleitung.
     NSColor.black.withAlphaComponent(0.07).setFill()
     NSRect(x: 80, y: 268, width: 480, height: 1).fill()
-    text("Neu hier? Die Anleitung erklärt alles in zwei Minuten.", size: 11.5, weight: .medium, color: muted, y: 280)
+    text("New here? The guide explains everything in two minutes.", size: 11.5, weight: .medium, color: muted, y: 278)
+    text("Neu hier? Die Anleitung erklärt alles in zwei Minuten.", size: 11, weight: .regular, color: muted.withAlphaComponent(0.75), y: 294)
 
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])!

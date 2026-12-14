@@ -95,7 +95,7 @@ final class PasteStack {
     }
 
     private static func label(_ item: ClipItem) -> String {
-        if item.isLocked { return item.isSecret ? "Passwort" : "Gesperrter Eintrag" }
+        if item.isLocked { return item.isSecret ? String(localized: "Passwort") : String(localized: "Gesperrter Eintrag") }
         return String(item.preview.prefix(40))
     }
 
@@ -160,7 +160,7 @@ private struct StackHUD: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.isFinished ? "Stapel eingefügt" : "Einfüge-Stapel · weiter mit ⌘V")
                     .font(.system(size: 12, weight: .semibold))
-                Text(model.next.map { "Nächstes: \($0)" } ?? "Alle Einträge sind eingefügt.")
+                Text(model.next.map { String(localized: "Nächstes: \($0)") } ?? String(localized: "Alle Einträge sind eingefügt."))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

@@ -53,8 +53,8 @@ struct ScreenshotTile: View {
                 .overlay(alignment: .topTrailing) {
                     if isHovered {
                         HStack(spacing: 4) {
-                            quick("doc.on.doc", "Bild kopieren") { library.copyImage(record) }
-                            quick("folder", "Im Finder zeigen") { library.reveal(record) }
+                            quick("doc.on.doc", String(localized: "Bild kopieren")) { library.copyImage(record) }
+                            quick("folder", String(localized: "Im Finder zeigen")) { library.reveal(record) }
                         }
                         .padding(8)
                         .transition(.scale(scale: 0.8).combined(with: .opacity))

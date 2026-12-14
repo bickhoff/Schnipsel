@@ -44,9 +44,9 @@ enum LibraryFilter: Hashable {
 
     var title: String {
         switch self {
-        case .all: "Alle Bildschirmfotos"
-        case .today: "Heute"
-        case .week: "Letzte 7 Tage"
+        case .all: String(localized: "Alle Bildschirmfotos")
+        case .today: String(localized: "Heute")
+        case .week: String(localized: "Letzte 7 Tage")
         case .category(let category): category.title
         }
     }

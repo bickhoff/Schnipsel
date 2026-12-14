@@ -15,6 +15,13 @@ struct DashboardView: View {
     enum Span: String, CaseIterable, Identifiable {
         case week = "7 Tage", month = "30 Tage", all = "Gesamt"
         var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .week: String(localized: "7 Tage")
+            case .month: String(localized: "30 Tage")
+            case .all: String(localized: "Gesamt")
+            }
+        }
         var days: Int? { switch self { case .week: 7; case .month: 30; case .all: nil } }
     }
 
@@ -30,19 +37,19 @@ struct DashboardView: View {
                     emptyState
                 } else {
                     HStack(spacing: 14) {
-                        StatCard(title: "Kopiert", value: Double(insights.copies), symbol: "doc.on.doc",
+                        StatCard(title: String(localized: "Kopiert"), value: Double(insights.copies), symbol: "doc.on.doc",
                                  tint: .accentColor, appeared: appeared, delay: 0)
-                        StatCard(title: "Eingefügt", value: Double(insights.pastes), symbol: "arrow.down.doc",
+                        StatCard(title: String(localized: "Eingefügt"), value: Double(insights.pastes), symbol: "arrow.down.doc",
                                  tint: .teal, appeared: appeared, delay: 0.06)
-                        StatCard(title: "Gesparte Tippzeit", value: insights.savedMinutes, symbol: "keyboard",
-                                 tint: .orange, appeared: appeared, delay: 0.12, unit: "Min.")
-                        StatCard(title: "Tage in Folge", value: Double(insights.streak), symbol: "flame",
+                        StatCard(title: String(localized: "Gesparte Tippzeit"), value: insights.savedMinutes, symbol: "keyboard",
+                                 tint: .orange, appeared: appeared, delay: 0.12, unit: String(localized: "Min."))
+                        StatCard(title: String(localized: "Tage in Folge"), value: Double(insights.streak), symbol: "flame",
                                  tint: .pink, appeared: appeared, delay: 0.18)
                     }
                     ActivityCard(days: insights.days, appeared: appeared)
                         .modifier(Entrance(appeared: appeared, delay: 0.22))
                     HStack(alignment: .top, spacing: 14) {
-                        AppsCard(title: "Woher du kopierst", symbol: "arrow.up.forward.app", apps: insights.sources,
+                        AppsCard(title: String(localized: "Woher du kopierst"), symbol: "arrow.up.forward.app", apps: insights.sources,
                                  tint: .accentColor, appeared: appeared)
                             .modifier(Entrance(appeared: appeared, delay: 0.3))
                         KindsCard(kinds: insights.kinds, appeared: appeared)
@@ -55,7 +62,7 @@ struct DashboardView: View {
                             FavoriteCard(preview: favorite.preview, count: favorite.count)
                                 .modifier(Entrance(appeared: appeared, delay: 0.48))
                         } else {
-                            AppsCard(title: "Wohin du einfügst", symbol: "arrow.down.forward.app", apps: insights.targets,
+                            AppsCard(title: String(localized: "Wohin du einfügst"), symbol: "arrow.down.forward.app", apps: insights.targets,
                                      tint: .teal, appeared: appeared)
                                 .modifier(Entrance(appeared: appeared, delay: 0.48))
                         }
@@ -94,7 +101,7 @@ struct DashboardView: View {
                 // Standbilder zeichnen keinen echten Umschalter; diese Nachbildung zeigt denselben Zustand.
                 HStack(spacing: 2) {
                     ForEach(Span.allCases) { item in
-                        Text(item.rawValue)
+                        Text(item.title)
                             .font(.system(size: 12, weight: item == span ? .semibold : .regular))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 4)
@@ -108,7 +115,7 @@ struct DashboardView: View {
                 .frame(width: 260)
             } else {
                 Picker("Zeitraum", selection: $span) {
-                    ForEach(Span.allCases) { Text($0.rawValue).tag($0) }
+                    ForEach(Span.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -121,12 +128,13 @@ struct DashboardView: View {
         var parts: [String] = []
         if span.days != nil, insights.previousCopies > 0 {
             let change = Double(insights.copies - insights.previousCopies) / Double(insights.previousCopies) * 100
-            parts.append(change >= 0 ? "\(Int(change.rounded())) % mehr kopiert als im Zeitraum davor"
-                                     : "\(Int(-change.rounded())) % weniger kopiert als im Zeitraum davor")
+            let percent = (abs(change) / 100).formatted(.percent.precision(.fractionLength(0)))
+            parts.append(change >= 0 ? String(localized: "\(percent) mehr kopiert als im Zeitraum davor")
+                                     : String(localized: "\(percent) weniger kopiert als im Zeitraum davor"))
         }
-        if let app = insights.sources.first { parts.append("am meisten aus \(app.name)") }
-        if let hour = insights.busiestHour { parts.append("am aktivsten gegen \(hour) Uhr") }
-        return parts.isEmpty ? "Alles bleibt auf diesem Mac." : parts.joined(separator: " · ")
+        if let app = insights.sources.first { parts.append(String(localized: "am meisten aus \(SourceName.localized(app.name))")) }
+        if let hour = insights.busiestHour { parts.append(String(localized: "am aktivsten gegen \(hour) Uhr")) }
+        return parts.isEmpty ? String(localized: "Alles bleibt auf diesem Mac.") : parts.joined(separator: " · ")
     }
 
     private var emptyState: some View {
@@ -250,16 +258,16 @@ private struct ActivityCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            CardTitle(title: "Aktivität", symbol: "chart.bar")
+            CardTitle(title: String(localized: "Aktivität"), symbol: "chart.bar")
             Chart(days) { day in
                 BarMark(x: .value("Tag", day.date, unit: .day), y: .value("Anzahl", appeared ? day.copies : 0))
-                    .foregroundStyle(by: .value("Art", "Kopiert"))
+                    .foregroundStyle(by: .value("Art", String(localized: "Kopiert")))
                     .cornerRadius(4)
                 BarMark(x: .value("Tag", day.date, unit: .day), y: .value("Anzahl", appeared ? day.pastes : 0))
-                    .foregroundStyle(by: .value("Art", "Eingefügt"))
+                    .foregroundStyle(by: .value("Art", String(localized: "Eingefügt")))
                     .cornerRadius(4)
             }
-            .chartForegroundStyleScale(["Kopiert": Color.accentColor, "Eingefügt": Color.teal])
+            .chartForegroundStyleScale([String(localized: "Kopiert"): Color.accentColor, String(localized: "Eingefügt"): Color.teal])
             .chartYScale(domain: 0...max(1, days.map { $0.copies + $0.pastes }.max() ?? 1))
             .chartLegend(position: .top, alignment: .trailing)
             .animation(.spring(duration: 0.9, bounce: 0.15).delay(0.25), value: appeared)
@@ -296,7 +304,7 @@ private struct AppsCard: View {
                     .frame(width: 22, height: 22)
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text(app.name).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
+                            Text(SourceName.localized(app.name)).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
                             Spacer()
                             Text("\(app.count)").font(.system(size: 12, weight: .semibold, design: .rounded))
                                 .foregroundStyle(.secondary).monospacedDigit()
@@ -326,12 +334,12 @@ private struct KindsCard: View {
 
     static func label(_ kind: ClipKind) -> String {
         switch kind {
-        case .text: "Text"
-        case .link: "Links"
-        case .code: "Code"
-        case .color: "Farben"
-        case .image: "Bilder"
-        case .files: "Dateien"
+        case .text: String(localized: "Text")
+        case .link: String(localized: "Links")
+        case .code: String(localized: "Code")
+        case .color: String(localized: "Farben")
+        case .image: String(localized: "Bilder")
+        case .files: String(localized: "Dateien")
         }
     }
 
@@ -339,7 +347,7 @@ private struct KindsCard: View {
         let sorted = kinds.sorted { $0.value > $1.value }
         let total = max(1, kinds.values.reduce(0, +))
         VStack(alignment: .leading, spacing: 12) {
-            CardTitle(title: "Was du kopierst", symbol: "square.stack.3d.up")
+            CardTitle(title: String(localized: "Was du kopierst"), symbol: "square.stack.3d.up")
             HStack(spacing: 18) {
                 Chart(sorted, id: \.key) { entry in
                     SectorMark(angle: .value("Anzahl", appeared ? entry.value : 0), innerRadius: .ratio(0.62), angularInset: 2)
@@ -362,7 +370,7 @@ private struct KindsCard: View {
                         HStack(spacing: 6) {
                             Text(Self.label(entry.key)).font(.system(size: 12, weight: .medium))
                             Spacer()
-                            Text("\(Int((Double(entry.value) / Double(total) * 100).rounded())) %")
+                            Text((Double(entry.value) / Double(total)).formatted(.percent.precision(.fractionLength(0))))
                                 .font(.system(size: 12, weight: .semibold, design: .rounded))
                                 .foregroundStyle(.secondary)
                         }
@@ -384,7 +392,7 @@ private struct HoursCard: View {
     var body: some View {
         let peak = Double(max(1, hours.max() ?? 1))
         VStack(alignment: .leading, spacing: 12) {
-            CardTitle(title: "Wann du aktiv bist", symbol: "clock")
+            CardTitle(title: String(localized: "Wann du aktiv bist"), symbol: "clock")
             HStack(alignment: .bottom, spacing: 3) {
                 ForEach(0..<24, id: \.self) { hour in
                     let intensity = Double(hours[hour]) / peak
@@ -393,7 +401,7 @@ private struct HoursCard: View {
                         .frame(height: 14 + 46 * intensity)
                         .scaleEffect(y: appeared ? 1 : 0.05, anchor: .bottom)
                         .animation(.spring(duration: 0.7, bounce: 0.25).delay(0.45 + Double(hour) * 0.02), value: appeared)
-                        .help("\(hour)–\(hour + 1) Uhr: \(hours[hour])")
+                        .help(String(localized: "\(hour)–\(hour + 1) Uhr: \(hours[hour])"))
                 }
             }
             .frame(height: 60, alignment: .bottom)
@@ -421,7 +429,7 @@ private struct FavoriteCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            CardTitle(title: "Dein Lieblingsschnipsel", symbol: "heart")
+            CardTitle(title: String(localized: "Dein Lieblingsschnipsel"), symbol: "heart")
             Text("„\(preview)“")
                 .font(.system(size: 16, weight: .semibold, design: .serif))
                 .lineLimit(4)

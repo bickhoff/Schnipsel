@@ -63,7 +63,7 @@ final class ClipboardMonitor {
             if isRemote {
                 // Per Handoff: die Quell-App ist hier nicht bekannt.
                 result.item.remote = true
-                result.item.sourceApp = "Anderes Gerät"
+                result.item.sourceApp = SourceName.otherDevice
             } else {
                 result.item.sourceApp = name
                 result.item.sourceBundleID = bundleID

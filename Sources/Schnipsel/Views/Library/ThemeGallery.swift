@@ -71,7 +71,7 @@ struct ThemeCard: View {
                     Text(category.title)
                         .font(.system(size: 14, weight: .bold))
                         .lineLimit(1)
-                    Text(count == 1 ? "1 Foto" : "\(count) Fotos")
+                    Text(count == 1 ? String(localized: "1 Foto") : String(localized: "\(count) Fotos"))
                         .font(.system(size: 11.5, weight: .medium))
                         .opacity(0.85)
                 }

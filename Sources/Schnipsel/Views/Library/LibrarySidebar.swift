@@ -104,7 +104,7 @@ struct AnalysisStatus: View {
                 }
                 .frame(height: 5)
             } else if total > 0 {
-                Label("Alle \(total) sortiert", systemImage: "checkmark.circle.fill")
+                Label(String(localized: "Alle \(total) sortiert"), systemImage: "checkmark.circle.fill")
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(.secondary)
             }

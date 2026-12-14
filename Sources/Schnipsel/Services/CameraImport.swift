@@ -31,12 +31,12 @@ final class CameraImporter {
         if let item = Self.standardDeviceItem() {
             // Derselbe Eintrag wie im Finder: macOS hängt iPhone und iPad samt „Foto aufnehmen“,
             // „Dokumente scannen“ und „Skizze hinzufügen“ als Untermenü an.
-            item.title = "Vom iPhone oder iPad importieren"
+            item.title = String(localized: "Vom iPhone oder iPad importieren")
             deviceItem = item
             menu.addItem(item)
             if item.submenu?.items.isEmpty ?? true { addHint(to: menu) }
         } else {
-            let item = NSMenuItem(title: "Vom iPhone importieren", action: nil, keyEquivalent: "")
+            let item = NSMenuItem(title: String(localized: "Vom iPhone importieren"), action: nil, keyEquivalent: "")
             item.identifier = NSMenuItem.importFromDeviceIdentifier
             menu.addItem(item)
             addHint(to: menu)
@@ -51,7 +51,7 @@ final class CameraImporter {
 
     private func addHint(to menu: NSMenu) {
         menu.addItem(.separator())
-        let hint = NSMenuItem(title: "iPhone entsperrt in der Nähe, gleiche Apple-ID, WLAN und Bluetooth an", action: nil, keyEquivalent: "")
+        let hint = NSMenuItem(title: String(localized: "iPhone entsperrt in der Nähe, gleiche Apple-ID, WLAN und Bluetooth an"), action: nil, keyEquivalent: "")
         hint.isEnabled = false
         menu.addItem(hint)
     }

@@ -21,6 +21,7 @@ lipo -create -output "$APP/Contents/MacOS/Schnipsel" \
 strip -x "$APP/Contents/MacOS/Schnipsel"
 cp Resources/Info.plist "$APP/Contents/"
 cp LICENSE.md "$APP/Contents/Resources/"
+cp -R Resources/en.lproj Resources/de.lproj "$APP/Contents/Resources/"
 
 swift Tools/make_icon.swift build/AppIcon.iconset
 iconutil -c icns build/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
@@ -40,13 +41,15 @@ codesign --force --sign "$IDENTITY" "$APP"
 # Fensterlayout und Hintergrund stammen aus Resources/dmg/DS_Store, das einmalig mit Finder
 # erstellt wurde. Es verweist auf den Laufwerksnamen, daher muss VOLUME so bleiben.
 VOLUME="Schnipsel Installation"
+# Englisch und Deutsch in einer Datei. Der Name muss zu Resources/dmg/DS_Store passen.
+GUIDE="Start Here · Hier geht’s los.pdf"
 STAGE=build/dmg
 DMG="build/Schnipsel-$VERSION.dmg"
 rm -rf "$STAGE" build/Schnipsel*.dmg
 mkdir -p "$STAGE/.background"
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Programme"
-swift Tools/make_guide.swift "$STAGE/So richtest du Schnipsel ein.pdf" \
+swift Tools/make_guide.swift "$STAGE/$GUIDE" \
     "$APP/Contents/Resources/AppIcon.icns" "$VERSION"
 swift Tools/make_dmg_background.swift build/background
 tiffutil -cathidpicheck build/background/background.png build/background/background@2x.png \

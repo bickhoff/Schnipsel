@@ -64,7 +64,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         panel.animationBehavior = .none
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
-        panel.title = "Schnipsel Verlauf"
+        panel.title = String(localized: "Schnipsel Verlauf")
         panel.delegate = self
 
         var actions = PanelActions()

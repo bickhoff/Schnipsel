@@ -11,13 +11,13 @@ enum IntelligenceTask: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .fix: "Rechtschreibung korrigieren"
-        case .summarize: "Zusammenfassen"
-        case .friendly: "Freundlicher formulieren"
-        case .formal: "Professioneller formulieren"
-        case .bullets: "Als Stichpunkte"
-        case .english: "Auf Englisch übersetzen"
-        case .german: "Auf Deutsch übersetzen"
+        case .fix: String(localized: "Rechtschreibung korrigieren")
+        case .summarize: String(localized: "Zusammenfassen")
+        case .friendly: String(localized: "Freundlicher formulieren")
+        case .formal: String(localized: "Professioneller formulieren")
+        case .bullets: String(localized: "Als Stichpunkte")
+        case .english: String(localized: "Auf Englisch übersetzen")
+        case .german: String(localized: "Auf Deutsch übersetzen")
         }
     }
 
@@ -48,7 +48,7 @@ enum IntelligenceTask: String, CaseIterable, Identifiable {
 enum Intelligence {
     enum Failure: LocalizedError {
         case unavailable
-        var errorDescription: String? { "Apple Intelligence ist auf diesem Mac nicht verfügbar oder nicht eingeschaltet." }
+        var errorDescription: String? { String(localized: "Apple Intelligence ist auf diesem Mac nicht verfügbar oder nicht eingeschaltet.") }
     }
 
     static var isAvailable: Bool {

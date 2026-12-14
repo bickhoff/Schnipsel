@@ -22,17 +22,17 @@ enum ClipAction: Hashable, Identifiable {
     var title: String {
         switch self {
         case .intelligence(let task): task.title
-        case .pasteResult(let result): "Ergebnis einfügen: \(result)"
-        case .liftSubject: "Motiv freistellen"
-        case .qrCode: "Als QR-Code zeigen"
-        case .airDrop: "Per AirDrop senden"
-        case .calendar(let date, _, _): "Termin anlegen: \(date.formatted(date: .abbreviated, time: .shortened))"
-        case .map(let address): "In Karten zeigen: \(address)"
-        case .call(let number): "Anrufen: \(number)"
-        case .open(let url): "Öffnen: \(url.host() ?? url.absoluteString)"
-        case .pin(let isPinned): isPinned ? "Lösen" : "Anheften"
-        case .lock(let isLocked): isLocked ? "Entsperren" : "Mit Touch ID sperren"
-        case .delete: "Aus dem Verlauf entfernen"
+        case .pasteResult(let result): String(localized: "Ergebnis einfügen: \(result)")
+        case .liftSubject: String(localized: "Motiv freistellen")
+        case .qrCode: String(localized: "Als QR-Code zeigen")
+        case .airDrop: String(localized: "Per AirDrop senden")
+        case .calendar(let date, _, _): String(localized: "Termin anlegen: \(date.formatted(date: .abbreviated, time: .shortened))")
+        case .map(let address): String(localized: "In Karten zeigen: \(address)")
+        case .call(let number): String(localized: "Anrufen: \(number)")
+        case .open(let url): String(localized: "Öffnen: \(url.host() ?? url.absoluteString)")
+        case .pin(let isPinned): isPinned ? String(localized: "Lösen") : String(localized: "Anheften")
+        case .lock(let isLocked): isLocked ? String(localized: "Entsperren") : String(localized: "Mit Touch ID sperren")
+        case .delete: String(localized: "Aus dem Verlauf entfernen")
         }
     }
 
@@ -69,9 +69,9 @@ enum ClipAction: Hashable, Identifiable {
     var section: String {
         switch self {
         case .intelligence: "Apple Intelligence"
-        case .pasteResult, .calendar, .map, .call, .open: "Erkannt"
-        case .liftSubject, .qrCode, .airDrop: "Werkzeuge"
-        case .pin, .lock, .delete: "Eintrag"
+        case .pasteResult, .calendar, .map, .call, .open: String(localized: "Erkannt")
+        case .liftSubject, .qrCode, .airDrop: String(localized: "Werkzeuge")
+        case .pin, .lock, .delete: String(localized: "Eintrag")
         }
     }
 }
@@ -109,7 +109,7 @@ struct PaletteView: View {
                 Image(systemName: "command")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Color.accentColor)
-                Text(state.query.isEmpty ? "Aktion wählen oder tippen zum Filtern" : state.query)
+                Text(state.query.isEmpty ? String(localized: "Aktion wählen oder tippen zum Filtern") : state.query)
                     .font(.system(size: 13, weight: state.query.isEmpty ? .regular : .medium))
                     .foregroundStyle(state.query.isEmpty ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.primary))
                 Spacer()
@@ -238,7 +238,7 @@ struct IntelligenceCard: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
-            Text("Vorher: " + original.split(whereSeparator: \.isWhitespace).joined(separator: " "))
+            Text("Vorher: \(original.split(whereSeparator: \.isWhitespace).joined(separator: " "))")
                 .font(.system(size: 11))
                 .foregroundStyle(.tertiary)
                 .lineLimit(2)
@@ -266,7 +266,7 @@ struct IntelligenceCard: View {
         switch state {
         case .running(let task): "\(task.title) …"
         case .done(let task, _): task.title
-        case .failed: "Hat nicht geklappt"
+        case .failed: String(localized: "Hat nicht geklappt")
         }
     }
 }

@@ -47,7 +47,7 @@ extension PanelController {
     func unlock(then action: @escaping () -> Void) {
         guard !model.unlocked else { return action() }
         isAuthenticating = true
-        Authenticator.authenticate(reason: "gesperrte Einträge verwenden") { [weak self] success in
+        Authenticator.authenticate(reason: String(localized: "gesperrte Einträge verwenden")) { [weak self] success in
             guard let self else { return }
             self.isAuthenticating = false
             guard self.isOpen else { return }
@@ -146,7 +146,7 @@ extension PanelController {
 
         var state = PaletteState(actions: actions)
         if textual && !Intelligence.isAvailable {
-            state.notice = "Apple Intelligence steht ab macOS 26 zur Verfügung, wenn es in den Systemeinstellungen eingeschaltet ist."
+            state.notice = String(localized: "Apple Intelligence steht ab macOS 26 zur Verfügung, wenn es in den Systemeinstellungen eingeschaltet ist.")
         }
         withAnimation(.smooth(duration: 0.24)) {
             model.previewID = nil
@@ -271,14 +271,14 @@ extension PanelController {
 
     func liftSubject() {
         guard let item = model.selectedItem, item.kind == .image, let url = store.blobURL(for: item) else { return }
-        showToast("Motiv wird freigestellt …", sticky: true)
+        showToast(String(localized: "Motiv wird freigestellt …"), sticky: true)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let png = (try? Data(contentsOf: url)).flatMap(ImageTools.liftSubject(from:))
             let result = png.flatMap { Capture.image($0).makeItem() }
             DispatchQueue.main.async {
                 guard let self, self.isOpen else { return }
-                guard var result else { return self.showToast("Kein Motiv gefunden") }
-                result.item.sourceApp = "Freigestellt"
+                guard var result else { return self.showToast(String(localized: "Kein Motiv gefunden")) }
+                result.item.sourceApp = SourceName.lifted
                 result.item.sourceBundleID = item.sourceBundleID
                 result.item.ocrText = ""
                 withAnimation(.smooth(duration: 0.3)) {
@@ -298,7 +298,7 @@ extension PanelController {
     func showQRCode() {
         guard let item = model.selectedItem, !item.isSecret, item.kind != .image, item.kind != .files else { return }
         guard let image = ImageTools.qrCode(for: store.fullText(of: item, limit: 2_000)) else {
-            return showToast("Zu lang für einen QR-Code")
+            return showToast(String(localized: "Zu lang für einen QR-Code"))
         }
         withAnimation(.smooth(duration: 0.26)) {
             model.previewID = nil
@@ -314,7 +314,7 @@ extension PanelController {
         case .files: item.filePaths.map { URL(fileURLWithPath: $0) }
         default: [store.fullText(of: item) as NSString]
         }
-        guard !items.isEmpty, service.canPerform(withItems: items) else { return showToast("AirDrop ist gerade nicht verfügbar") }
+        guard !items.isEmpty, service.canPerform(withItems: items) else { return showToast(String(localized: "AirDrop ist gerade nicht verfügbar")) }
         close { service.perform(withItems: items) }
     }
 
@@ -349,7 +349,7 @@ extension PanelController {
         refresh(keepSelection: false)
         if let id, let index = model.displayed.firstIndex(where: { $0.id == id }) { model.selection = index }
         ensureVisible()
-        showToast("Dokument erfasst")
+        showToast(String(localized: "Dokument erfasst"))
         haptic(.levelChange)
     }
 }
