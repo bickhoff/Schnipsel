@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import SchnipselCore
 import SwiftUI
 
@@ -8,23 +9,30 @@ struct LibraryView: View {
 
     @State private var filter: LibraryFilter = .all
     @State private var query = ""
-    @State private var selection: String?
 
     var body: some View {
         NavigationSplitView {
             LibrarySidebar(library: library, filter: $filter)
                 .navigationSplitViewColumnWidth(min: 220, ideal: 240)
         } detail: {
+            let selection = Binding(get: { library.selection }, set: { library.selection = $0 })
             HStack(spacing: 0) {
                 LibraryContent(library: library, records: library.records, filter: $filter, query: query,
-                               selection: $selection)
-                if let record = selection.flatMap({ path in library.records.first { $0.path == path } }) {
-                    Inspector(record: record, library: library, close: { selection = nil })
+                               selection: selection)
+                if let record = library.selection.flatMap({ path in library.records.first { $0.path == path } }) {
+                    Inspector(record: record, library: library, close: { library.selection = nil })
                         .frame(width: 340)
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
-            .animation(.smooth(duration: 0.35), value: selection)
+            .animation(.smooth(duration: 0.35), value: library.selection)
+            .overlay {
+                if let path = library.previewPath, let record = library.records.first(where: { $0.path == path }) {
+                    QuickPreview(record: record, library: library)
+                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                }
+            }
+            .animation(.smooth(duration: 0.25), value: library.previewPath)
             .navigationTitle("")
         }
         .searchable(text: $query, placement: .toolbar, prompt: "Text, Objekte oder Titel")
@@ -195,37 +203,62 @@ struct LibraryContent: View {
     /// Kacheln schweben nur beim Öffnen und nach einem Themenwechsel ein, nicht beim Scrollen.
     @State private var entranceStart = Date()
 
+    @Environment(\.isSnapshot) private var isSnapshot
+
     var body: some View {
         let shown = filtered
         let animatesEntrance = Date().timeIntervalSince(entranceStart) < 0.9
+        let sections = sections(shown)
         SnapshotSafeScroll {
-            VStack(alignment: .leading, spacing: 26) {
-                header(count: shown.count)
-                if filter == .all && query.isEmpty && records.contains(where: \.isAnalyzed) {
-                    ThemeGallery(records: records) { filter = .category($0) }
+            // Ein einziges träges Raster mit Abschnitten: Gebaut werden nur die Kacheln im Blick,
+            // nicht alle tausend Bildschirmfotos.
+            TileGrid {
+                Section {
+                } header: {
+                    VStack(alignment: .leading, spacing: 26) {
+                        header(count: shown.count)
+                        if filter == .all && query.isEmpty && records.contains(where: \.isAnalyzed) {
+                            ThemeGallery(records: records) { filter = .category($0) }
+                        }
+                        if records.isEmpty {
+                            emptyState
+                        } else if shown.isEmpty {
+                            ContentUnavailableView.search(text: query).padding(.top, 40)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                if records.isEmpty {
-                    emptyState
-                } else if shown.isEmpty {
-                    ContentUnavailableView.search(text: query).padding(.top, 40)
-                } else {
-                    ForEach(sections(shown), id: \.title) { section in
-                        VStack(alignment: .leading, spacing: 14) {
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text(section.title).font(.system(size: 17, weight: .bold))
-                                Text("\(section.records.count)")
-                                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                                    .foregroundStyle(.secondary)
-                            }
-                            TileGrid(count: section.records.count) { index in
-                                let record = section.records[index]
-                                Tile(record: record, index: index, isSelected: selection == record.path,
-                                     isAnalyzing: library.analyzingPath == record.path,
-                                     animatesEntrance: animatesEntrance, library: library) {
-                                    selection = selection == record.path ? nil : record.path
+                ForEach(sections, id: \.title) { section in
+                    Section {
+                        if isSnapshot {
+                            // Standbild: eine feste Reihe statt des trägen Rasters.
+                            HStack(alignment: .top, spacing: 18) {
+                                ForEach(Array(section.records.prefix(3).enumerated()), id: \.element.path) { index, record in
+                                    Tile(record: record, index: index, isSelected: selection == record.path, isAnalyzing: false,
+                                         animatesEntrance: false, library: library) {}
+                                        .frame(width: 260)
                                 }
                             }
+                        } else {
+                        ForEach(Array(section.records.enumerated()), id: \.element.path) { index, record in
+                            Tile(record: record, index: index, isSelected: selection == record.path,
+                                 isAnalyzing: library.analyzingPath == record.path,
+                                 animatesEntrance: animatesEntrance, library: library) {
+                                selection = selection == record.path ? nil : record.path
+                                // Leertaste soll die Vorschau öffnen, nicht ins Suchfeld tippen.
+                                NSApp.keyWindow?.makeFirstResponder(nil)
+                            }
                         }
+                        }
+                    } header: {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(section.title).font(.system(size: 17, weight: .bold))
+                            Text("\(section.records.count)")
+                                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 14)
                     }
                 }
             }
@@ -236,6 +269,7 @@ struct LibraryContent: View {
         }
         .background(Backdrop(tint: filter.tint))
         .onChange(of: filter) { entranceStart = Date() }
+        .onChange(of: library.previewPath) { library.previewOrder = filtered.map(\.path) }
     }
 
     private var filtered: [ScreenshotRecord] {
@@ -453,7 +487,7 @@ private struct Tile: View {
             // Fester Rahmen 16:10; das Bild füllt ihn und wird zugeschnitten.
             Color.primary.opacity(0.04)
                 .aspectRatio(16 / 10, contentMode: .fit)
-                .overlay { Thumbnail(url: record.url, maxPixel: 560) }
+                .overlay { Thumbnail(url: record.url, maxPixel: 520) }
                 .overlay { if isAnalyzing { ScanBeam() } }
                 .clipShape(shape)
                 .overlay(shape.strokeBorder(isSelected ? Color.accentColor : Color.primary.opacity(0.1),
@@ -512,7 +546,8 @@ private struct Tile: View {
         .animation(.spring(duration: 0.3, bounce: 0.3), value: isSelected)
         .animation(.smooth(duration: 0.4), value: record.isAnalyzed)
         .contentShape(Rectangle())
-        .onHover { isHovered = $0 }
+        // Rollt das Raster unter dem ruhenden Zeiger durch, ist das kein Hover.
+        .onHover { hovering in isHovered = hovering && !library.isScrolling }
         .onTapGesture(count: 2) { library.open(record) }
         .onTapGesture(perform: select)
         .contextMenu {
@@ -547,18 +582,12 @@ struct Thumbnail: View {
     let url: URL
     let maxPixel: Int
 
-    private static let cache: NSCache<NSString, NSImage> = {
-        let cache = NSCache<NSString, NSImage>()
-        cache.totalCostLimit = 160 * 1024 * 1024
-        return cache
-    }()
-
     @State private var image: NSImage?
     @Environment(\.isSnapshot) private var isSnapshot
 
     var body: some View {
         GeometryReader { geometry in
-            if let shown = image ?? (isSnapshot ? Self.load(url, maxPixel) : nil) {
+            if let shown = image ?? (isSnapshot ? ThumbnailLoader.render(url, maxPixel).map(ThumbnailLoader.wrap) : nil) {
                 Image(nsImage: shown)
                     .resizable()
                     .scaledToFill()
@@ -568,26 +597,156 @@ struct Thumbnail: View {
             }
         }
         .task(id: url) {
-            let key = "\(maxPixel):\(url.path)" as NSString
-            if let cached = Self.cache.object(forKey: key) { image = cached; return }
-            let (url, size) = (url, maxPixel)
-            let loaded = await Task.detached(priority: .userInitiated) { Self.load(url, size) }.value
-            if let loaded {
-                Self.cache.setObject(loaded, forKey: key, cost: Int(loaded.size.width * loaded.size.height) * 4)
-                withAnimation(.smooth(duration: 0.3)) { image = loaded }
-            }
+            if let cached = ThumbnailLoader.cached(url, maxPixel) { image = cached; return }
+            // Kurz warten: Bei schnellem Scrollen ist die Kachel oft schon wieder weg.
+            try? await Task.sleep(for: .milliseconds(60))
+            guard !Task.isCancelled, let loaded = await ThumbnailLoader.load(url, maxPixel), !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.2)) { image = loaded }
         }
     }
+}
 
-    nonisolated static func load(_ url: URL, _ maxPixel: Int) -> NSImage? {
+/// Vorschaubilder: im Speicher, auf der Platte (Caches) und höchstens vier gleichzeitig erzeugt.
+/// Bildschirmfotos sind große PNGs; einmal verkleinert lädt die JPEG-Kopie in wenigen Millisekunden.
+enum ThumbnailLoader {
+    private static let memory: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.totalCostLimit = 160 * 1024 * 1024
+        return cache
+    }()
+
+    private static let queue: OperationQueue = {
+        let queue = OperationQueue()
+        queue.maxConcurrentOperationCount = 4
+        queue.qualityOfService = .userInitiated
+        return queue
+    }()
+
+    private static let folder: URL = {
+        let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("app.schnipsel.mac/Vorschaubilder", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }()
+
+    private static func key(_ url: URL, _ maxPixel: Int) -> NSString { "\(maxPixel):\(url.path)" as NSString }
+
+    @MainActor
+    static func cached(_ url: URL, _ maxPixel: Int) -> NSImage? { memory.object(forKey: key(url, maxPixel)) }
+
+    static func load(_ url: URL, _ maxPixel: Int) async -> NSImage? {
+        let image: CGImage? = await withCheckedContinuation { continuation in
+            queue.addOperation { continuation.resume(returning: diskCached(url, maxPixel) ?? render(url, maxPixel)) }
+        }
+        guard let image else { return nil }
+        let wrapped = wrap(image)
+        memory.setObject(wrapped, forKey: key(url, maxPixel), cost: image.width * image.height * 4)
+        return wrapped
+    }
+
+    static func wrap(_ image: CGImage) -> NSImage { NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height)) }
+
+    /// Aus dem Original verkleinert und gleich dekodiert, damit das Zeichnen den Hauptthread nicht aufhält.
+    static func render(_ url: URL, _ maxPixel: Int) -> CGImage? {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
             kCGImageSourceThumbnailMaxPixelSize: maxPixel,
         ]
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        return NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        if maxPixel <= 800 { store(image, at: diskURL(url, maxPixel)) }
+        return image
+    }
+
+    private static func diskURL(_ url: URL, _ maxPixel: Int) -> URL? {
+        guard let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate else { return nil }
+        let name = "\(url.path)|\(modified.timeIntervalSince1970)|\(maxPixel)"
+        let digest = SHA256.hash(data: Data(name.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
+        return folder.appendingPathComponent(digest + ".jpg")
+    }
+
+    private static func diskCached(_ url: URL, _ maxPixel: Int) -> CGImage? {
+        guard maxPixel <= 800, let file = diskURL(url, maxPixel),
+              let source = CGImageSourceCreateWithURL(file as CFURL, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+    }
+
+    private static func store(_ image: CGImage, at url: URL?) {
+        guard let url, let destination = CGImageDestinationCreateWithURL(url as CFURL, "public.jpeg" as CFString, 1, nil) else { return }
+        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.82] as CFDictionary)
+        CGImageDestinationFinalize(destination)
+    }
+}
+
+/// Große Vorschau mit der Leertaste, wie Übersicht im Finder: ← → blättern, Leertaste oder Esc schließt.
+struct QuickPreview: View {
+    let record: ScreenshotRecord
+    let library: ScreenshotLibrary
+
+    @State private var image: NSImage?
+    @Environment(\.isSnapshot) private var isSnapshot
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.ultraThinMaterial)
+                .overlay(Color.black.opacity(0.25))
+                .contentShape(Rectangle())
+                .onTapGesture { library.previewPath = nil }
+            VStack(spacing: 14) {
+                Group {
+                    if let shown = image ?? ThumbnailLoader.cached(record.url, 520)
+                        ?? (isSnapshot ? ThumbnailLoader.render(record.url, 1200).map(ThumbnailLoader.wrap) : nil) {
+                        Image(nsImage: shown)
+                            .resizable()
+                            .interpolation(.high)
+                            .scaledToFit()
+                    } else {
+                        ProgressView()
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.15), lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.35), radius: 30, y: 14)
+                .id(record.path)
+                .transition(.opacity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onTapGesture(count: 2) { library.open(record) }
+
+                HStack(spacing: 10) {
+                    if let category = record.category {
+                        Image(systemName: category.symbol)
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 24, height: 24)
+                            .background(Circle().fill(Color(nsColor: category.tint)))
+                    }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(record.isAnalyzed ? record.displayTitle : record.url.deletingPathExtension().lastPathComponent)
+                            .font(.system(size: 14, weight: .semibold))
+                            .lineLimit(1)
+                        Text(record.date.formatted(date: .long, time: .shortened))
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 20)
+                    Text("← →  Blättern     Leertaste  Schließen")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(Capsule().fill(.regularMaterial))
+                .frame(maxWidth: 640)
+            }
+            .padding(36)
+        }
+        .animation(.smooth(duration: 0.2), value: record.path)
+        .task(id: record.path) {
+            image = nil
+            image = await ThumbnailLoader.load(record.url, 2400)
+        }
     }
 }
 
@@ -747,26 +906,20 @@ private struct SnapshotSafeHorizontalScroll<Content: View>: View {
     }
 }
 
-/// Raster der Kacheln: in der App träge geladen, in Standbildern vollständig.
-private struct TileGrid<Item: View>: View {
-    let count: Int
-    @ViewBuilder let item: (Int) -> Item
+/// Raster der Kacheln: in der App träge geladen, in Standbildern vollständig (dort mit festen drei Spalten).
+private struct TileGrid<Content: View>: View {
+    @ViewBuilder let content: Content
     @Environment(\.isSnapshot) private var isSnapshot
 
     var body: some View {
+        let columns = isSnapshot
+            ? Array(repeating: GridItem(.flexible(), spacing: 18), count: 3)
+            : [GridItem(.adaptive(minimum: 210, maximum: 300), spacing: 18)]
         if isSnapshot {
-            VStack(alignment: .leading, spacing: 22) {
-                ForEach(Array(stride(from: 0, to: count, by: 3)), id: \.self) { start in
-                    HStack(alignment: .top, spacing: 18) {
-                        ForEach(start..<min(start + 3, count), id: \.self) { item($0).frame(maxWidth: .infinity) }
-                        ForEach(0..<(3 - min(3, count - start)), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity) }
-                    }
-                }
-            }
+            // Standbilder rendern kein träges Raster.
+            VStack(alignment: .leading, spacing: 18) { content }
         } else {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 210, maximum: 300), spacing: 18)], spacing: 22) {
-                ForEach(0..<count, id: \.self) { item($0) }
-            }
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 22) { content }
         }
     }
 }

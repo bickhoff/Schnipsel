@@ -34,7 +34,7 @@ Mit <kbd>1</kbd>–<kbd>9</kbd> fügst du einen Eintrag ein – standardmäßig 
 - **Touch ID** für gesperrte Einträge (<kbd>⌘L</kbd>); **Passwörter** als Opt-in, gespeichert im Schlüsselbund.
 - **Erkannte Daten:** Termine, Adressen, Telefonnummern und Rechnungen werden zu anklickbaren Aktionen.
 - **iPhone-Kamera:** Dokumente mit dem iPhone scannen – der Text landet im Verlauf.
-- **Bildschirmfoto-Manager:** alle Screenshots nach Thema sortiert, mit Texterkennung, Objekterkennung und Apple Intelligence.
+- **Bildschirmfoto-Manager:** alle Screenshots nach Thema sortiert, mit Texterkennung, Objekterkennung und Apple Intelligence. <kbd>Leertaste</kbd> zeigt das gewählte Foto groß, <kbd>←</kbd> <kbd>→</kbd> blättern.
 - **Rückblick:** ein Dashboard mit deiner Nutzung – woher, wann, wie viel gesparte Tippzeit.
 - **Liquid Glass** ab macOS 26, Trackpad-Haptik und fließende Animationen.
 - **Privat:** Alles bleibt auf deinem Mac. Inhalte aus Passwortmanagern (als vertraulich markiert) werden nie gespeichert.

@@ -149,6 +149,19 @@ enum Snapshot {
         guard let image = renderer.cgImage,
               let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { return }
         try? png.write(to: url)
+
+        // Die Leertasten-Vorschau, einmal hell.
+        guard scheme == .light else { return }
+        let preview = QuickPreview(record: records[0], library: library)
+            .frame(width: 900, height: 640)
+            .background(Color.gray.opacity(0.4))
+            .environment(\.isSnapshot, true)
+        let previewRenderer = ImageRenderer(content: preview)
+        previewRenderer.scale = 1.5
+        if let image = previewRenderer.cgImage,
+           let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) {
+            try? data.write(to: url.deletingLastPathComponent().appendingPathComponent("16-vorschau.png"))
+        }
     }
 
     /// Ein schlichtes „Bildschirmfoto“ mit Hintergrund und ein paar Zeilen Text.

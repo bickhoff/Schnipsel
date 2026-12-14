@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import SchnipselCore
 import SwiftUI
 
@@ -327,6 +328,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         dashboardWindow?.makeKeyAndOrderFront(nil)
     }
 
+    /// Leertaste, Esc und Pfeile im Bildschirmfoto-Fenster.
+    private func handleLibraryKey(_ code: Int) -> Bool {
+        switch code {
+        case kVK_Space where library.selection != nil || library.previewPath != nil:
+            withAnimation(.smooth(duration: 0.25)) { library.togglePreview() }
+        case kVK_Escape where library.previewPath != nil:
+            withAnimation(.smooth(duration: 0.25)) { library.previewPath = nil }
+        case kVK_LeftArrow where library.previewPath != nil:
+            library.stepPreview(-1)
+        case kVK_RightArrow where library.previewPath != nil:
+            library.stepPreview(1)
+        default:
+            return false
+        }
+        return true
+    }
+
     @objc func showLibrary() {
         if libraryWindow == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: LibraryView(library: library)))
@@ -336,6 +354,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             window.setContentSize(NSSize(width: 1120, height: 760))
             window.center()
             libraryWindow = window
+            // Leertaste wie im Finder: große Vorschau; ← → blättern, Esc schließt.
+            NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self, weak window] event in
+                let code = Int(event.keyCode)
+                let plain = event.modifierFlags.intersection([.command, .option, .control]).isEmpty
+                let isOurs = event.window === window && window != nil
+                let handled = MainActor.assumeIsolated { () -> Bool in
+                    guard let self, let window, isOurs, plain, !(window.firstResponder is NSText) else { return false }
+                    return self.handleLibraryKey(code)
+                }
+                return handled ? nil : event
+            }
             NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self, weak window] event in
                 MainActor.assumeIsolated {
                     if let window, event.window === window { self?.library.holdAnalysis() }
