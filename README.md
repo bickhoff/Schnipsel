@@ -9,6 +9,24 @@
 </p>
 
 <p align="center">
+  <a href="../../releases/latest"><img src="https://img.shields.io/badge/Download-DMG-0A84FF?logo=apple&logoColor=white" alt="Download"></a>
+  <img src="https://img.shields.io/badge/macOS-14%2B-111?logo=apple&logoColor=white" alt="macOS 14+">
+  <img src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white" alt="Swift 6">
+  <img src="https://img.shields.io/badge/Apple%20Chip%20%2B%20Intel-universal-555" alt="Universal">
+  <a href="LICENSE.md"><img src="https://img.shields.io/badge/Lizenz-PolyForm%20Noncommercial-2EA44F" alt="Lizenz: PolyForm Noncommercial"></a>
+</p>
+
+<p align="center">
+  <a href="#funktionen">Funktionen</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#tastenkürzel">Tastenkürzel</a> ·
+  <a href="#datenschutz">Datenschutz</a> ·
+  <a href="#selbst-bauen">Selbst bauen</a> ·
+  <a href="CHANGELOG.md">Änderungen</a> ·
+  <a href="#lizenz">Lizenz</a>
+</p>
+
+<p align="center">
   <img src="docs/verlauf-hell.jpg" width="640" alt="Schnipsel mit Verlauf">
 </p>
 
@@ -45,6 +63,22 @@ Mit <kbd>1</kbd>–<kbd>9</kbd> fügst du einen Eintrag ein – standardmäßig 
   <img src="docs/vorschau-bild.jpg" width="420" alt="Vorschau mit erkanntem Text">
 </p>
 
+### Bildschirmfoto-Manager
+
+Alle Bildschirmfotos aus deinem Screenshot-Ordner, automatisch nach Thema sortiert (Rechnungen, Code, Chats, Fehlermeldungen …), nach Zeit gruppiert und über ihren Text durchsuchbar. Texterkennung, Objekterkennung und Apple Intelligence laufen dabei vollständig auf deinem Mac.
+
+<p align="center">
+  <img src="docs/bildschirmfotos.jpg" width="640" alt="Bildschirmfoto-Manager mit Themen und Zeitabschnitten">
+</p>
+
+### Rückblick
+
+Wie viel du kopierst, woher, wann und wie viel Tippzeit Schnipsel dir spart.
+
+<p align="center">
+  <img src="docs/rueckblick.jpg" width="640" alt="Rückblick-Dashboard">
+</p>
+
 ## Tastenkürzel
 
 | Taste | Wirkung |
@@ -64,6 +98,8 @@ Mit <kbd>1</kbd>–<kbd>9</kbd> fügst du einen Eintrag ein – standardmäßig 
 | <kbd>⌫</kbd> | Eintrag entfernen (bei leerer Suche) |
 | <kbd>esc</kbd> | Vorschau, Suche oder Fenster schließen |
 
+Im Bildschirmfoto-Manager zeigt die <kbd>Leertaste</kbd> das gewählte Foto groß, <kbd>←</kbd> <kbd>→</kbd> blättern.
+
 ## Installation
 
 1. Die neueste `Schnipsel-x.y.dmg` unter [Releases](../../releases) laden.
@@ -73,7 +109,22 @@ Mit <kbd>1</kbd>–<kbd>9</kbd> fügst du einen Eintrag ein – standardmäßig 
 
 Eine bebilderte Anleitung liegt auch in der DMG.
 
-**Voraussetzungen:** macOS 14 Sonoma oder neuer, Apple-Chip oder Intel.
+**Voraussetzungen:** macOS 14 Sonoma oder neuer, Apple-Chip oder Intel. Apple-Intelligence-Aktionen brauchen macOS 26 und einen Mac mit Apple Intelligence; alles andere läuft auch ohne.
+
+### Berechtigungen
+
+| Berechtigung | Wofür |
+| --- | --- |
+| Bedienungshilfen | Einfügen per simuliertem <kbd>⌘V</kbd> und Position des Textcursors |
+| Schreibtisch / Dokumente / Downloads | Bildschirmfotos aus dem Screenshot-Ordner lesen |
+| Kamera | Nur für „Vom iPhone importieren“ (Integrationskamera) |
+
+## Datenschutz
+
+- Schnipsel stellt **selbst keine Internetverbindungen** her: keine Analyse, keine Telemetrie, keine Cloud.
+- Verlauf, Statistik und Bildschirmfoto-Index liegen unter `~/Library/Application Support/Schnipsel` und sind nur für deinen Benutzer lesbar.
+- Texterkennung, Objekterkennung und Apple Intelligence laufen lokal auf dem Gerät.
+- Inhalte, die Passwortmanager als vertraulich markieren, werden nie gespeichert. Wer Passwörter ausdrücklich aufbewahren möchte (Opt-in), bekommt sie im Schlüsselbund abgelegt, nie im Verlauf.
 
 ## Selbst bauen
 
@@ -89,7 +140,13 @@ Das erzeugt `build/Schnipsel.app` (Apple-Chip + Intel) und `build/Schnipsel-<Ver
 ./test.sh
 ```
 
-führt die Tests aus.
+führt die Tests aus. Ein GitHub-Workflow baut und testet jeden Push und Pull Request.
+
+### Release veröffentlichen
+
+1. Version in `Resources/Info.plist` erhöhen und `CHANGELOG.md` ergänzen.
+2. `./build.sh` auf dem eigenen Mac ausführen, damit das Release mit dem eigenen Zertifikat signiert ist (siehe unten).
+3. Einen Tag `vX.Y.Z` setzen und `build/Schnipsel-X.Y.Z.dmg` als Release hochladen.
 
 ### Signatur
 
@@ -106,6 +163,8 @@ Liegt im Schlüsselbund ein eigenes Codesigning-Zertifikat namens **„Schnipsel
 | `Sources/Schnipsel/Views` | SwiftUI-Oberfläche |
 | `Tools` | Icon und Anleitung, beim Bauen gezeichnet |
 | `Tests` | Tests für den Kern |
+| `Resources` | `Info.plist` und das Fensterlayout der DMG |
+| `docs` | Bilder für diese Seite |
 
 Gespeichert wird unter `~/Library/Application Support/Schnipsel`, nur für den eigenen Benutzer lesbar.
 
@@ -122,3 +181,7 @@ Required Notice: Copyright 2026 Benjamin Bickhoff
 ```
 
 Damit ist Schnipsel „source-available“, aber nicht Open Source im Sinne der OSI.
+
+## Mitwirken
+
+Fehlerberichte, Ideen und Pull Requests sind willkommen. Siehe [CONTRIBUTING.md](CONTRIBUTING.md). Sicherheitslücken bitte vertraulich melden, siehe [SECURITY.md](SECURITY.md).

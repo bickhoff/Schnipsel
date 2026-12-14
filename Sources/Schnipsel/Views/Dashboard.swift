@@ -5,6 +5,7 @@ import SwiftUI
 /// Der Rückblick: was, wann und wo du kopierst und einfügst.
 struct DashboardView: View {
     let usage: UsageStore
+    @Environment(\.isSnapshot) private var isSnapshotMode
 
     init(usage: UsageStore, showsFinalState: Bool = false) {
         self.usage = usage
@@ -89,12 +90,30 @@ struct DashboardView: View {
                     .contentTransition(.opacity)
             }
             Spacer()
-            Picker("Zeitraum", selection: $span) {
-                ForEach(Span.allCases) { Text($0.rawValue).tag($0) }
+            if isSnapshotMode {
+                // Standbilder zeichnen keinen echten Umschalter; diese Nachbildung zeigt denselben Zustand.
+                HStack(spacing: 2) {
+                    ForEach(Span.allCases) { item in
+                        Text(item.rawValue)
+                            .font(.system(size: 12, weight: item == span ? .semibold : .regular))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 4)
+                            .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(item == span ? Color.white : Color.clear)
+                                .shadow(color: .black.opacity(item == span ? 0.12 : 0), radius: 1.5, y: 0.5))
+                    }
+                }
+                .padding(2)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.07)))
+                .frame(width: 260)
+            } else {
+                Picker("Zeitraum", selection: $span) {
+                    ForEach(Span.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 260)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: 260)
         }
     }
 

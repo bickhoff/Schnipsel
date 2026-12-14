@@ -1,0 +1,16 @@
+name: Idee vorschlagen
+description: Eine neue Funktion oder Verbesserung.
+labels: [idee]
+body:
+  - type: textarea
+    id: idee
+    attributes:
+      label: Idee
+      description: Was soll Schnipsel können?
+    validations:
+      required: true
+  - type: textarea
+    id: warum
+    attributes:
+      label: Wofür?
+      description: In welcher Situation würde dir das helfen?

@@ -1,0 +1,26 @@
+name: Bauen und testen
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Liquid Glass und Apple Intelligence brauchen das SDK von macOS 26.
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift-Version
+        run: swift --version
+      - name: Bauen
+        run: swift build -c release
+      - name: Testen
+        run: swift test

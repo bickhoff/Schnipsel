@@ -12,3 +12,8 @@ build/
 # macOS
 .DS_Store
 .swiftpm/
+
+# Editor
+.vscode/
+*.xcworkspace
+xcuserdata/

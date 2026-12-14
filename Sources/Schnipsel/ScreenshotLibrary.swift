@@ -218,16 +218,17 @@ final class ScreenshotLibrary {
         analyzingPath = next.path
         Task.detached(priority: .utility) { [weak self] in
             let result = await Self.analyze(next)
-            await MainActor.run {
-                guard let self else { return }
-                self.cache[result.path] = result
-                if let index = self.records.firstIndex(where: { $0.path == result.path }) { self.records[index] = result }
-                self.analyzingPath = nil
-                self.isWorking = false
-                self.scheduleSave()
-                self.analyzeNext()
-            }
+            await self?.finish(result)
         }
+    }
+
+    private func finish(_ result: ScreenshotRecord) {
+        cache[result.path] = result
+        if let index = records.firstIndex(where: { $0.path == result.path }) { records[index] = result }
+        analyzingPath = nil
+        isWorking = false
+        scheduleSave()
+        analyzeNext()
     }
 
     nonisolated private static func analyze(_ record: ScreenshotRecord) async -> ScreenshotRecord {
