@@ -108,6 +108,7 @@ final class ScreenshotLibrary {
     @ObservationIgnored private var cache: [String: ScreenshotRecord] = [:]
     @ObservationIgnored private var isWorking = false
     @ObservationIgnored private var pendingSave: DispatchWorkItem?
+    @ObservationIgnored private var holdUntil: TimeInterval = 0
 
     var analyzedCount: Int { records.filter(\.isAnalyzed).count }
 
@@ -175,8 +176,20 @@ final class ScreenshotLibrary {
 
     // MARK: - Analyse
 
+    /// Beim Scrollen kurz innehalten: Texterkennung und Apple Intelligence teilen sich sonst die Grafik mit dem Raster.
+    func holdAnalysis() {
+        holdUntil = ProcessInfo.processInfo.systemUptime + 1.2
+    }
+
     /// Eins nach dem anderen, neueste zuerst, mit niedriger Priorität.
     private func analyzeNext() {
+        let wait = holdUntil - ProcessInfo.processInfo.systemUptime
+        if wait > 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait + 0.05) { [weak self] in
+                MainActor.assumeIsolated { self?.analyzeNext() }
+            }
+            return
+        }
         guard !isWorking, !isPaused, let next = records.first(where: { !$0.isAnalyzed }) else { return }
         isWorking = true
         analyzingPath = next.path

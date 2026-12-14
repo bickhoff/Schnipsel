@@ -16,28 +16,58 @@ final class CameraImporter {
         }
     }
 
+    /// Hält den Systemeintrag am Leben, solange sein Menü offen ist oder auf ein Foto gewartet wird.
+    private var deviceItem: NSMenuItem?
+
     func showMenu() {
         guard let window = view.window else { return }
+        // Das Foto kommt an das aktive Programm; Schnipsel muss also vorn sein.
+        NSApp.activate(ignoringOtherApps: true)
         window.makeKey()
         window.makeFirstResponder(view)
-        let menu = NSMenu()
-        let item = NSMenuItem(title: "Vom iPhone importieren", action: nil, keyEquivalent: "")
-        item.identifier = NSMenuItem.importFromDeviceIdentifier
-        menu.addItem(item)
-        menu.addItem(.separator())
-        let hint = NSMenuItem(title: "iPhone in der Nähe, gleiche Apple-ID, WLAN und Bluetooth an", action: nil, keyEquivalent: "")
-        hint.isEnabled = false
-        menu.addItem(hint)
         isWaiting = true
+
+        let menu = NSMenu()
+        if let item = Self.standardDeviceItem() {
+            // Derselbe Eintrag wie im Finder: macOS hängt iPhone und iPad samt „Foto aufnehmen“,
+            // „Dokumente scannen“ und „Skizze hinzufügen“ als Untermenü an.
+            item.title = "Vom iPhone oder iPad importieren"
+            deviceItem = item
+            menu.addItem(item)
+            if item.submenu?.items.isEmpty ?? true { addHint(to: menu) }
+        } else {
+            let item = NSMenuItem(title: "Vom iPhone importieren", action: nil, keyEquivalent: "")
+            item.identifier = NSMenuItem.importFromDeviceIdentifier
+            menu.addItem(item)
+            addHint(to: menu)
+        }
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.bounds.height), in: view)
         // Wird nichts gewählt, wartet Schnipsel nicht ewig.
         DispatchQueue.main.asyncAfter(deadline: .now() + 180) { [weak self] in
-            MainActor.assumeIsolated { self?.isWaiting = false }
+            MainActor.assumeIsolated {
+                self?.isWaiting = false
+                self?.deviceItem = nil
+            }
         }
+    }
+
+    private func addHint(to menu: NSMenu) {
+        menu.addItem(.separator())
+        let hint = NSMenuItem(title: "iPhone entsperrt in der Nähe, gleiche Apple-ID, WLAN und Bluetooth an", action: nil, keyEquivalent: "")
+        hint.isEnabled = false
+        menu.addItem(hint)
+    }
+
+    /// `+[NSMenuItem standardImportFromDeviceMenuItem]`: der fertige Eintrag, den auch Finder zeigt.
+    private static func standardDeviceItem() -> NSMenuItem? {
+        let selector = NSSelectorFromString("standardImportFromDeviceMenuItem")
+        guard NSMenuItem.responds(to: selector) else { return nil }
+        return NSMenuItem.perform(selector)?.takeUnretainedValue() as? NSMenuItem
     }
 
     private func read(_ pasteboard: NSPasteboard) -> Bool {
         isWaiting = false
+        deviceItem = nil
         var pages: [Data] = []
         if let pdf = pasteboard.data(forType: .pdf), let document = PDFDocument(data: pdf) {
             for index in 0..<document.pageCount {

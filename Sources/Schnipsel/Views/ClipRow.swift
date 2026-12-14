@@ -2,7 +2,16 @@ import SchnipselCore
 import SwiftUI
 
 /// Eine Zeile. Ihr Hintergrund ist die gemeinsame Linse, die Zeile selbst bleibt ruhig.
-struct ClipRow: View {
+/// Gleichheit ohne die Handler: Beim Scrollen wird eine Zeile nur verschoben, nicht neu gezeichnet.
+struct ClipRow: View, Equatable {
+    static func == (lhs: ClipRow, rhs: ClipRow) -> Bool {
+        lhs.index == rhs.index && lhs.isSelected == rhs.isSelected && lhs.isHovered == rhs.isHovered
+            && lhs.isPasting == rhs.isPasting && lhs.isRecognizing == rhs.isRecognizing
+            && lhs.markOrder == rhs.markOrder && lhs.isUnlocked == rhs.isUnlocked
+            && lhs.showsSeparator == rhs.showsSeparator && lhs.thumbnailURL == rhs.thumbnailURL
+            && lhs.query == rhs.query && lhs.item == rhs.item
+    }
+
     let item: ClipItem
     let index: Int
     let query: SearchQuery

@@ -40,7 +40,7 @@ let steps = [
     Step(title: "Loslegen",
          body: """
          Kopiere wie gewohnt mit **⌘C**. Mit **⌘1** erscheint dein Verlauf direkt dort, wo du tippst, und \
-         die Tasten **1–9** fügen ohne Formatierung ein. Was Schnipsel sonst noch kann, steht auf der nächsten Seite.
+         die Tasten **1–9** (auch mit gedrückter ⌘-Taste) fügen ohne Formatierung ein. Was Schnipsel sonst noch kann, steht auf der nächsten Seite.
          """,
          note: """
          Neue Version bekommen? Einfach in „Programme“ ersetzen. Die Freigabe für Bedienungshilfen bleibt \

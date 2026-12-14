@@ -18,7 +18,7 @@ Mit <kbd>1</kbd>–<kbd>9</kbd> fügst du einen Eintrag ein – standardmäßig 
 ## Funktionen
 
 - **Am Textcursor:** Das Fenster erscheint dort, wo du gerade tippst.
-- **Einfügen ohne Formatierung** mit <kbd>1</kbd>–<kbd>9</kbd> oder <kbd>↩</kbd>. Mit <kbd>⇧</kbd> bleibt die Formatierung erhalten; die Grundeinstellung lässt sich umdrehen.
+- **Einfügen ohne Formatierung** mit <kbd>1</kbd>–<kbd>9</kbd> (auch <kbd>⌘1</kbd>–<kbd>⌘9</kbd>) oder <kbd>↩</kbd>. Mit <kbd>⇧</kbd> bleibt die Formatierung erhalten; die Grundeinstellung lässt sich umdrehen.
 - **Bildschirmfotos** erscheinen automatisch im Verlauf, auch wenn macOS sie als Datei sichert (abschaltbar).
 - **Mitwachsende Liste:** Beim Scrollen wächst das Panel mit; gelöscht wird nichts automatisch.
 - **Suchen** durch einfaches Lostippen – unabhängig von Groß-/Kleinschreibung und Umlauten.

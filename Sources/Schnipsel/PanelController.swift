@@ -31,6 +31,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     var pointerAtOpen = NSPoint.zero
     var lastPointer: CGPoint?
     var scrollIdle: DispatchWorkItem?
+    var lastScroll: TimeInterval = 0
     /// Verhindert, dass ein altes Ausblenden ein neu geöffnetes Panel schließt.
     var generation = 0
     /// Tasten kommen über `KeyTap`, das Panel wird nicht Schlüsselfenster.
@@ -108,6 +109,17 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     func toggle() {
         isOpen ? close() : open()
+    }
+
+    /// Das globale Kürzel. Ist Schnipsel offen und endet das Kürzel auf einer Ziffer (⌘1),
+    /// fügt es wie die anderen ⌘-Ziffern ein, statt zu schließen.
+    func hotKeyPressed() {
+        let code = Int(preferences.hotKey.keyCode)
+        if isOpen, let index = Self.digitKeys.firstIndex(of: code) ?? Self.keypadKeys.firstIndex(of: code) {
+            paste(at: index, asText: false, invertFormatting: false)
+        } else {
+            toggle()
+        }
     }
 
     func open() {
@@ -325,7 +337,10 @@ final class PanelController: NSObject, NSWindowDelegate {
             }
         }
         markScrolling()
-        if let lastPointer { model.hovered = index(atY: lastPointer.y) }
+        // Beim Scrollen bleiben Auswahl und Linse an ihrer Zeile; die Knöpfe verschwinden,
+        // bis der Zeiger sich wieder bewegt.
+        lastScroll = ProcessInfo.processInfo.systemUptime
+        if model.hovered != nil { model.hovered = nil }
         if !precise || event.phase == .ended || event.momentumPhase == .ended {
             snapListHeight()
         }
@@ -451,6 +466,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     func hover(_ point: CGPoint?) {
         lastPointer = point
         guard model.pastingID == nil else { return }
+        // Rollt die Liste unter dem ruhenden Zeiger, ist das kein Hover.
+        if point != nil, ProcessInfo.processInfo.systemUptime - lastScroll < 0.2 { return }
         guard let point else {
             model.hovered = nil
             model.pointerX = nil
@@ -554,6 +571,7 @@ final class PanelController: NSObject, NSWindowDelegate {
             extendMark(by: code == kVK_DownArrow ? 1 : -1)
             return true
         }
+        // 1–9, auch mit gedrückter ⌘-Taste (⌘1, ⌘2 …).
         if let index = Self.digitKeys.firstIndex(of: code) ?? Self.keypadKeys.firstIndex(of: code) {
             if !event.isARepeat { paste(at: index, asText: option, invertFormatting: flags.contains(.shift)) }
             return true

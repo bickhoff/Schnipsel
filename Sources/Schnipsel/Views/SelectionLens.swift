@@ -22,8 +22,11 @@ struct SelectionLens: View {
         TimelineView(.animation(minimumInterval: nil, paused: motion.isResting)) { context in
             let edges = motion.edges(at: context.date.timeIntervalSinceReferenceDate)
             LensBody(height: edges.bottom - edges.top, pointerX: pointerX, isPasting: isPasting)
-                .offset(y: edges.top - scrollOffset)
+                .offset(y: edges.top)
         }
+        // Außerhalb der Zeitleiste: Die Linse wandert beim Scrollen starr mit den Zeilen,
+        // auch während die Zeitleiste ruht.
+        .offset(y: -scrollOffset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .opacity(itemCount > 0 ? 1 : 0)
         .modifier(RiseIn(index: model.selection, isShown: model.isShown))
@@ -31,7 +34,8 @@ struct SelectionLens: View {
         .onAppear { motion.jump(to: Self.edges(for: model.selection)) }
         .onChange(of: model.selection) {
             let target = Self.edges(for: model.selection)
-            if model.isShown && !reduceMotion {
+            // Während des Scrollens springt die Linse, statt hinterherzufedern.
+            if model.isShown && !reduceMotion && !model.isScrolling {
                 motion.move(to: target, at: Date.timeIntervalSinceReferenceDate)
             } else {
                 motion.jump(to: target)

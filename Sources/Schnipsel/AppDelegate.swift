@@ -58,6 +58,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.capture(item, blob: blob, formatting: formatting)
         }
 
+        // Für „Vom iPhone importieren“: Schnipsel nimmt Bilder und PDFs über die Dienste an.
+        NSApp.registerServicesMenuSendTypes([], returnTypes: [.png, .tiff, .pdf, .init("public.jpeg"), .init("public.heic")])
         panel = PanelController(store: store, preferences: preferences, monitor: monitor)
         panel.openSettings = { [weak self] in self?.showSettings() }
         panel.usage = usage
@@ -77,7 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         screenshots.onAccessChange = { [weak self] allowed in self?.preferences.screenshotAccessDenied = !allowed }
         preferences.onPersistsChange = { [weak self] in self?.store.setPersists($0) }
         preferences.onHotKeyChange = { [weak self] in self?.registerHotKey() }
-        hotKey.onPress = { [weak self] in self?.panel.toggle() }
+        hotKey.onPress = { [weak self] in self?.panel.hotKeyPressed() }
 
         makeMainMenu()
         makeStatusItem()
@@ -334,6 +336,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             window.setContentSize(NSSize(width: 1120, height: 760))
             window.center()
             libraryWindow = window
+            NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self, weak window] event in
+                MainActor.assumeIsolated {
+                    if let window, event.window === window { self?.library.holdAnalysis() }
+                }
+                return event
+            }
         }
         library.refresh()
         NSApp.activate(ignoringOtherApps: true)

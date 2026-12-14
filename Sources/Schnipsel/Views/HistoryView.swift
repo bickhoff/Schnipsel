@@ -145,7 +145,7 @@ struct HistoryView: View {
             if !model.canPaste {
                 PermissionBanner(action: actions.requestPermission)
             }
-            listArea
+            ListArea(store: store, model: model, actions: actions)
             Footer(mode: footerMode, count: model.displayed.count, canPaste: model.canPaste)
         }
     }
@@ -158,8 +158,15 @@ struct HistoryView: View {
         guard let item = model.previewItem else { return .list }
         return .preview(hasText: item.recognizedText != nil || item.mathResult != nil)
     }
+}
 
-    private var listArea: some View {
+/// Eigene Ansicht, damit ein Scroll-Schritt nur die Liste neu berechnet, nicht Kopf- und Fußzeile.
+private struct ListArea: View {
+    let store: HistoryStore
+    let model: PanelModel
+    let actions: PanelActions
+
+    var body: some View {
         let height = model.visibleListHeight
         let rowCenter = Metrics.rowTop(model.selection) - model.scrollOffset + Metrics.rowHeight / 2
         let anchor = UnitPoint(x: 0.5, y: min(1, max(0, rowCenter / max(1, height))))
@@ -276,6 +283,7 @@ private struct ClipList: View {
             onPin: { actions.togglePin(item.id) },
             dragProvider: { actions.dragProvider(item) }
         )
+        .equatable()
         .opacity(isDimmed ? 0.3 : 1)
         .animation(.easeOut(duration: 0.12), value: isDimmed)
         .modifier(RiseIn(index: slot.index, isShown: model.isShown))

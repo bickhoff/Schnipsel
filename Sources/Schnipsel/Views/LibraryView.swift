@@ -76,25 +76,40 @@ private struct LibrarySidebar: View {
     @Binding var filter: LibraryFilter
 
     var body: some View {
-        let records = library.records
+        let counts = Self.counts(library.records)
         VStack(spacing: 0) {
             List(selection: Binding(get: { filter }, set: { filter = $0 ?? .all })) {
                 Section("Bibliothek") {
                     ForEach([LibraryFilter.all, .today, .week], id: \.self) { item in
-                        row(item, records.filter(item.includes).count)
+                        row(item, counts[item] ?? 0)
                     }
                 }
                 Section("Themen") {
                     ForEach(ScreenshotCategory.allCases) { category in
-                        let count = records.filter { $0.category == category }.count
+                        let count = counts[.category(category)] ?? 0
                         if count > 0 { row(.category(category), count) }
                     }
                 }
             }
             .listStyle(.sidebar)
-            .animation(.smooth(duration: 0.3), value: records.map(\.category))
+            .animation(.smooth(duration: 0.3), value: counts)
             AnalysisStatus(library: library)
         }
+    }
+
+    /// Alle Zahlen in einem Durchgang statt einmal je Eintrag der Seitenleiste.
+    static func counts(_ records: [ScreenshotRecord]) -> [LibraryFilter: Int] {
+        let calendar = Calendar.current
+        let weekAgo = Date().addingTimeInterval(-7 * 86_400)
+        var counts: [LibraryFilter: Int] = [.all: records.count]
+        for record in records {
+            if record.date > weekAgo {
+                counts[.week, default: 0] += 1
+                if calendar.isDateInToday(record.date) { counts[.today, default: 0] += 1 }
+            }
+            if let category = record.category { counts[.category(category), default: 0] += 1 }
+        }
+        return counts
     }
 
     private func row(_ item: LibraryFilter, _ count: Int) -> some View {
@@ -177,8 +192,12 @@ struct LibraryContent: View {
     let query: String
     @Binding var selection: String?
 
+    /// Kacheln schweben nur beim Öffnen und nach einem Themenwechsel ein, nicht beim Scrollen.
+    @State private var entranceStart = Date()
+
     var body: some View {
         let shown = filtered
+        let animatesEntrance = Date().timeIntervalSince(entranceStart) < 0.9
         SnapshotSafeScroll {
             VStack(alignment: .leading, spacing: 26) {
                 header(count: shown.count)
@@ -201,7 +220,8 @@ struct LibraryContent: View {
                             TileGrid(count: section.records.count) { index in
                                 let record = section.records[index]
                                 Tile(record: record, index: index, isSelected: selection == record.path,
-                                     isAnalyzing: library.analyzingPath == record.path, library: library) {
+                                     isAnalyzing: library.analyzingPath == record.path,
+                                     animatesEntrance: animatesEntrance, library: library) {
                                     selection = selection == record.path ? nil : record.path
                                 }
                             }
@@ -215,6 +235,7 @@ struct LibraryContent: View {
             .animation(.smooth(duration: 0.4), value: filter)
         }
         .background(Backdrop(tint: filter.tint))
+        .onChange(of: filter) { entranceStart = Date() }
     }
 
     private var filtered: [ScreenshotRecord] {
@@ -247,17 +268,34 @@ struct LibraryContent: View {
     }
 
     /// Nach Zeit gruppiert: Heute, Gestern, Diese Woche, dann Monate.
-    private func sections(_ records: [ScreenshotRecord]) -> [(title: String, records: [ScreenshotRecord])] {
-        let calendar = Calendar.current
+    private static let monthFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "de_DE")
         formatter.dateFormat = "LLLL yyyy"
+        return formatter
+    }()
+
+    private func sections(_ records: [ScreenshotRecord]) -> [(title: String, records: [ScreenshotRecord])] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let yesterday = today.addingTimeInterval(-86_400)
+        let weekAgo = Date().addingTimeInterval(-7 * 86_400)
+        // Die Liste ist nach Datum sortiert: Der Monatsname wird nur bei jedem Monatswechsel formatiert.
+        var monthTitle = ""
+        var monthStart = Date.distantFuture
         var result: [(title: String, records: [ScreenshotRecord])] = []
         for record in records {
-            let title = calendar.isDateInToday(record.date) ? "Heute"
-                : calendar.isDateInYesterday(record.date) ? "Gestern"
-                : record.date > Date().addingTimeInterval(-7 * 86_400) ? "Diese Woche"
-                : formatter.string(from: record.date)
+            let title: String
+            if record.date >= today { title = "Heute" }
+            else if record.date >= yesterday { title = "Gestern" }
+            else if record.date > weekAgo { title = "Diese Woche" }
+            else {
+                if record.date < monthStart || monthTitle.isEmpty {
+                    monthStart = calendar.dateInterval(of: .month, for: record.date)?.start ?? record.date
+                    monthTitle = Self.monthFormatter.string(from: record.date)
+                }
+                title = monthTitle
+            }
             if result.last?.title == title { result[result.count - 1].records.append(record) } else { result.append((title, [record])) }
         }
         return result
@@ -283,10 +321,12 @@ private struct Backdrop: View {
     let tint: Color
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
+        // Verläufe statt großer Unschärfe: gleich weich, aber ohne Rechenlast beim Scrollen.
+        ZStack {
             Color(nsColor: .windowBackgroundColor)
-            Circle().fill(tint.opacity(0.14)).frame(width: 560).blur(radius: 140).offset(x: -140, y: -260)
-            Circle().fill(Color.accentColor.opacity(0.06)).frame(width: 480).blur(radius: 140).offset(x: 520, y: 380)
+            RadialGradient(colors: [tint.opacity(0.13), tint.opacity(0)], center: UnitPoint(x: 0.05, y: 0), startRadius: 0, endRadius: 520)
+            RadialGradient(colors: [Color.accentColor.opacity(0.05), Color.accentColor.opacity(0)], center: UnitPoint(x: 0.9, y: 0.95),
+                           startRadius: 0, endRadius: 480)
         }
         .animation(.smooth(duration: 0.6), value: tint)
         .ignoresSafeArea()
@@ -304,17 +344,14 @@ private struct ThemeGallery: View {
     @Environment(\.isSnapshot) private var isSnapshot
 
     var body: some View {
-        let themes = ScreenshotCategory.allCases.compactMap { category -> (ScreenshotCategory, [ScreenshotRecord])? in
-            let matching = records.filter { $0.category == category }
-            return matching.isEmpty ? nil : (category, matching)
-        }.sorted { $0.1.count > $1.1.count }
+        let themes = Self.themes(records)
 
         VStack(alignment: .leading, spacing: 12) {
             Text("Themen").font(.system(size: 17, weight: .bold))
             SnapshotSafeHorizontalScroll {
                 HStack(spacing: 14) {
                     ForEach(Array(themes.prefix(isSnapshot ? 4 : 99).enumerated()), id: \.element.0) { index, theme in
-                        ThemeCard(category: theme.0, cover: theme.1.first, count: theme.1.count) { select(theme.0) }
+                        ThemeCard(category: theme.0, cover: theme.1.cover, count: theme.1.count) { select(theme.0) }
                             .opacity(appeared || isSnapshot ? 1 : 0)
                             .offset(x: appeared || isSnapshot ? 0 : 24)
                             .animation(.smooth(duration: 0.5).delay(Double(index) * 0.05), value: appeared)
@@ -324,6 +361,16 @@ private struct ThemeGallery: View {
             }
         }
         .onAppear { appeared = true }
+    }
+
+    /// Ein Durchgang: Anzahl je Thema und das neueste Foto als Titelbild.
+    static func themes(_ records: [ScreenshotRecord]) -> [(ScreenshotCategory, (cover: ScreenshotRecord, count: Int))] {
+        var grouped: [ScreenshotCategory: (cover: ScreenshotRecord, count: Int)] = [:]
+        for record in records {
+            guard let category = record.category else { continue }
+            if let entry = grouped[category] { grouped[category] = (entry.cover, entry.count + 1) } else { grouped[category] = (record, 1) }
+        }
+        return grouped.map { ($0.key, $0.value) }.sorted { ($0.1.count, $0.0.title) > ($1.1.count, $1.0.title) }
     }
 }
 
@@ -385,10 +432,20 @@ private struct Tile: View {
     let isAnalyzing: Bool
     let library: ScreenshotLibrary
     let select: () -> Void
-
     @State private var isHovered = false
-    @State private var appeared = false
+    @State private var appeared: Bool
     @Environment(\.isSnapshot) private var isSnapshot
+
+    init(record: ScreenshotRecord, index: Int, isSelected: Bool, isAnalyzing: Bool, animatesEntrance: Bool,
+         library: ScreenshotLibrary, select: @escaping () -> Void) {
+        self.record = record
+        self.index = index
+        self.isSelected = isSelected
+        self.isAnalyzing = isAnalyzing
+        self.library = library
+        self.select = select
+        _appeared = State(initialValue: !animatesEntrance)
+    }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -411,7 +468,7 @@ private struct Tile: View {
                         .padding(.horizontal, 7)
                         .frame(height: 22)
                         .background(Capsule().fill(Color(nsColor: category.tint)))
-                        .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
+                        .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.5))
                         .padding(8)
                         .transition(.scale.combined(with: .opacity))
                     }
@@ -426,7 +483,8 @@ private struct Tile: View {
                         .transition(.scale(scale: 0.8).combined(with: .opacity))
                     }
                 }
-                .shadow(color: .black.opacity(isHovered ? 0.2 : 0.07), radius: isHovered ? 16 : 5, y: isHovered ? 8 : 2)
+                // Schatten nur unter der Kachel unter dem Zeiger: Hunderte weiche Schatten bremsen das Scrollen.
+                .shadow(color: .black.opacity(isHovered ? 0.2 : 0), radius: isHovered ? 16 : 0, y: isHovered ? 8 : 0)
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
@@ -466,6 +524,7 @@ private struct Tile: View {
             Button("In den Papierkorb", role: .destructive) { library.moveToTrash(record) }
         }
         .onAppear {
+            guard !appeared else { return }
             withAnimation(.smooth(duration: 0.45).delay(Double(min(index, 12)) * 0.035)) { appeared = true }
         }
     }
@@ -490,7 +549,7 @@ struct Thumbnail: View {
 
     private static let cache: NSCache<NSString, NSImage> = {
         let cache = NSCache<NSString, NSImage>()
-        cache.countLimit = 400
+        cache.totalCostLimit = 160 * 1024 * 1024
         return cache
     }()
 
@@ -514,7 +573,7 @@ struct Thumbnail: View {
             let (url, size) = (url, maxPixel)
             let loaded = await Task.detached(priority: .userInitiated) { Self.load(url, size) }.value
             if let loaded {
-                Self.cache.setObject(loaded, forKey: key)
+                Self.cache.setObject(loaded, forKey: key, cost: Int(loaded.size.width * loaded.size.height) * 4)
                 withAnimation(.smooth(duration: 0.3)) { image = loaded }
             }
         }
