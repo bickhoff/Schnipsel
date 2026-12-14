@@ -44,7 +44,7 @@ Press <kbd>1</kbd>–<kbd>9</kbd> to paste an item – **without formatting** by
 - **Screenshots** show up in the history automatically, even when macOS saves them as files (optional).
 - **A list that grows:** the panel grows as you scroll; nothing is deleted automatically.
 - **Search** by just typing – case and accents don’t matter.
-- **Preview** with <kbd>Space</kbd>: full text, code, images, colors (HEX, RGB, HSL) and files.
+- **Preview** with <kbd>Space</kbd>: full text, code, images, colors (HEX, RGB, HSL), and files with a Quick Look preview – a PDF shows its first page.
 - **Text in images** (Live Text, on device): images become searchable, <kbd>⌥</kbd> + number pastes their text.
 - **Pin** with <kbd>⌘P</kbd>: important items stay on top with a fixed number.
 - **Drag & drop** into any app.
@@ -56,7 +56,7 @@ Press <kbd>1</kbd>–<kbd>9</kbd> to paste an item – **without formatting** by
 - **Touch ID** for locked items (<kbd>⌘L</kbd>); **passwords** are opt-in and stored in the Keychain.
 - **Detected data:** dates, addresses, phone numbers and invoices become clickable actions.
 - **iPhone camera:** scan documents with your iPhone – the text lands in the history.
-- **Screenshot manager:** all your screenshots sorted by topic using text recognition, object detection and Apple Intelligence. <kbd>Space</kbd> shows the selected one large, <kbd>←</kbd> <kbd>→</kbd> browse.
+- **Screenshot manager:** all your screenshots sorted by topic using text recognition, object detection and Apple Intelligence. <kbd>Space</kbd> opens the selected one in Quick Look, just like in Finder; <kbd>←</kbd> <kbd>→</kbd> browse.
 - **Recap:** a dashboard of your usage – where from, when, and how much typing time you saved.
 - **Liquid Glass** on macOS 26, trackpad haptics and fluid animations.
 - **English and German:** the app follows your system language.
@@ -103,7 +103,7 @@ How much you copy, where from, when, and how much typing time Schnipsel saves yo
 | <kbd>⌫</kbd> | Remove item (when the search is empty) |
 | <kbd>esc</kbd> | Close preview, search or panel |
 
-In the screenshot manager, <kbd>Space</kbd> shows the selected screenshot large and <kbd>←</kbd> <kbd>→</kbd> browse.
+In the screenshot manager, <kbd>Space</kbd> opens the selected screenshot in Quick Look and <kbd>←</kbd> <kbd>→</kbd> browse.
 
 ## Installation
 

@@ -10,6 +10,37 @@ enum Snapshot {
     static var demoAddress: String { de ? "Musterstraße 12, 10115 Berlin" : "1 Infinite Loop, Cupertino, CA 95014" }
     private static var demoQuery: String { de ? "rech" : "inv" }
 
+    /// Ein kleines Angebot als PDF, damit die Dateivorschau etwas zu zeigen hat.
+    static func demoPDF() -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(de ? "Angebot Studio Nord.pdf" : "Proposal Studio North.pdf")
+        var box = CGRect(x: 0, y: 0, width: 595, height: 842)
+        guard let context = CGContext(url as CFURL, mediaBox: &box, nil) else { return url }
+        context.beginPDFPage(nil)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+        NSColor(calibratedRed: 0.0, green: 0.48, blue: 1.0, alpha: 1).setFill()
+        NSRect(x: 0, y: 782, width: 595, height: 60).fill()
+        let lines: [(String, CGFloat, NSFont.Weight, CGFloat)] = [
+            ("Studio Nord", 18, .bold, 800),
+            (de ? "Angebot Nr. 2026-118" : "Proposal No. 2026-118", 30, .bold, 700),
+            (de ? "Gestaltung einer Mac-App" : "Design of a Mac app", 16, .regular, 664),
+            (de ? "Konzept und Entwürfe" : "Concept and drafts", 13, .regular, 600),
+            (de ? "Umsetzung in SwiftUI" : "Implementation in SwiftUI", 13, .regular, 576),
+            (de ? "Gesamt: 4.800,00 €" : "Total: $4,800.00", 16, .semibold, 520),
+        ]
+        for (text, size, weight, y) in lines {
+            NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: size, weight: weight),
+                                                          .foregroundColor: y == 800 ? NSColor.white : NSColor(white: 0.12, alpha: 1)])
+                .draw(at: NSPoint(x: 56, y: y))
+        }
+        NSColor(white: 0.85, alpha: 1).setFill()
+        for row in 0..<8 { NSRect(x: 56, y: 460 - CGFloat(row) * 22, width: row % 3 == 2 ? 300 : 483, height: 8).fill() }
+        NSGraphicsContext.restoreGraphicsState()
+        context.endPDFPage()
+        context.closePDF()
+        return url
+    }
+
     static func render(store: HistoryStore, to folder: URL) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let items = store.items
@@ -38,6 +69,7 @@ enum Snapshot {
                 model.displayed = []
             }),
             ("11-freigabe", .light, { $0.canPaste = false }),
+            ("16-vorschau-datei", .light, { preview($0, id(.files), store) }),
             ("12-wird-erkannt", .dark, { _ in
                 if let image = items.first(where: { $0.kind == .image }) { store.setRecognizing(image.fingerprint, true) }
             }),
@@ -183,19 +215,6 @@ enum Snapshot {
         guard let image = renderer.cgImage,
               let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { return }
         try? png.write(to: url)
-
-        // Die Leertasten-Vorschau, einmal hell.
-        guard scheme == .light else { return }
-        let preview = QuickPreview(record: records[0], library: library)
-            .frame(width: 900, height: 640)
-            .background(Color.gray.opacity(0.4))
-            .environment(\.isSnapshot, true)
-        let previewRenderer = ImageRenderer(content: preview)
-        previewRenderer.scale = 1.5
-        if let image = previewRenderer.cgImage,
-           let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) {
-            try? data.write(to: url.deletingLastPathComponent().appendingPathComponent("16-vorschau.png"))
-        }
     }
 
     /// Ein schlichtes „Bildschirmfoto“ mit Hintergrund und ein paar Zeilen Text.

@@ -347,9 +347,18 @@ private struct FilesDetail: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            // Eine einzelne Datei groß zeigen, wie die Übersicht im Finder: PDF-Seite, Bild, Dokument.
+            if paths.count == 1, let path = paths.first {
+                FileThumbnail(path: path, size: CGSize(width: 440, height: 210))
+                    .frame(maxWidth: .infinity, maxHeight: 210)
+            }
             ForEach(paths.prefix(6), id: \.self) { path in
                 HStack(spacing: 10) {
-                    if let icon = ImageCache.fileIcon(path: path) {
+                    // Bei mehreren Dateien kleine Vorschauen, bei einer genügt das Icon unter der großen.
+                    if paths.count > 1 {
+                        FileThumbnail(path: path, size: CGSize(width: 32, height: 32))
+                            .frame(width: 32, height: 32)
+                    } else if let icon = ImageCache.fileIcon(path: path) {
                         Image(nsImage: icon).resizable().frame(width: 32, height: 32)
                     }
                     VStack(alignment: .leading, spacing: 1) {
@@ -368,6 +377,35 @@ private struct FilesDetail: View {
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
             }
+        }
+    }
+}
+
+/// Vorschaubild einer Datei über Quick Look, solange es noch lädt oder es keines gibt: das Finder-Icon.
+private struct FileThumbnail: View {
+    let path: String
+    let size: CGSize
+
+    @State private var thumbnail: NSImage?
+    @Environment(\.isSnapshot) private var isSnapshot
+    @Environment(\.displayScale) private var displayScale
+
+    var body: some View {
+        Group {
+            if let image = thumbnail ?? (isSnapshot ? FileThumbnails.makeNow(path: path, size: size, scale: 2) : nil) {
+                Image(nsImage: image)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .shadow(color: .black.opacity(size.height > 64 ? 0.18 : 0), radius: 8, y: 3)
+            } else if let icon = ImageCache.fileIcon(path: path) {
+                Image(nsImage: icon).resizable().scaledToFit()
+                    .frame(maxWidth: min(size.width, 96), maxHeight: min(size.height, 96))
+            }
+        }
+        .task(id: path) {
+            guard !isSnapshot else { return }
+            thumbnail = await FileThumbnails.make(path: path, size: size, scale: displayScale)
         }
     }
 }

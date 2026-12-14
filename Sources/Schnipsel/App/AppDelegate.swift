@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var dashboardWindow: NSWindow?
     private var libraryWindow: NSWindow?
     private var library: ScreenshotLibrary!
+    private lazy var quickLook = ScreenshotQuickLook(library: library)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let isSandboxed = isDemo || testPasteboard != nil || testDirectory != nil
@@ -322,20 +323,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         dashboardWindow?.makeKeyAndOrderFront(nil)
     }
 
-    /// Leertaste, Esc und Pfeile im Bildschirmfoto-Fenster.
+    /// Leertaste im Bildschirmfoto-Fenster: Übersicht von macOS öffnen oder schließen.
+    /// Solange sie offen ist, hat sie selbst den Tastaturfokus (← →, Leertaste, Esc).
     private func handleLibraryKey(_ code: Int) -> Bool {
-        switch code {
-        case kVK_Space where library.selection != nil || library.previewPath != nil:
-            withAnimation(.smooth(duration: 0.25)) { library.togglePreview() }
-        case kVK_Escape where library.previewPath != nil:
-            withAnimation(.smooth(duration: 0.25)) { library.previewPath = nil }
-        case kVK_LeftArrow where library.previewPath != nil:
-            library.stepPreview(-1)
-        case kVK_RightArrow where library.previewPath != nil:
-            library.stepPreview(1)
-        default:
-            return false
-        }
+        guard code == kVK_Space, library.selection != nil, let libraryWindow else { return false }
+        quickLook.toggle(in: libraryWindow)
         return true
     }
 
@@ -408,7 +400,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             (.text("https://developer.apple.com/design/human-interface-guidelines"), "Safari", "com.apple.Safari", 130),
             (.text("func greet(name: String) -> String {\n    return \"\(de ? "Hallo" : "Hello"), \\(name)!\"\n}"), "Terminal", "com.apple.Terminal", 620),
             (.text("#FF9F0A"), preview, "com.apple.Preview", 1900),
-            (.files(["/System/Applications/Calculator.app"]), "Finder", "com.apple.finder", 4000),
+            (.files([Snapshot.demoPDF().path]), "Finder", "com.apple.finder", 4000),
             (.text(de ? "Einkaufsliste: Hafermilch, Zitronen, Basilikum, gutes Brot"
                       : "Shopping list: oat milk, lemons, basil, good bread"), notes, "com.apple.Notes", 9000),
             (.text(de ? "Die Präsentation liegt im geteilten Ordner unter Projekte/2026/Kickoff."

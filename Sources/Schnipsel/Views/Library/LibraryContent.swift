@@ -78,7 +78,7 @@ struct LibraryContent: View {
         }
         .background(LibraryBackdrop(tint: filter.tint))
         .onChange(of: filter) { entranceStart = Date() }
-        .onChange(of: library.previewPath) { library.previewOrder = filtered.map(\.path) }
+        .onChange(of: library.selection, initial: true) { library.previewOrder = filtered.map(\.path) }
     }
 
     private var filtered: [ScreenshotRecord] {

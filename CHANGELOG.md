@@ -2,6 +2,14 @@
 
 Alle nennenswerten Änderungen an Schnipsel. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Versionen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.6.2] – 2026-12-14
+
+### Neu
+- Kopierte Dateien zeigen in der Vorschau ein Quick-Look-Bild, etwa die erste Seite eines PDFs; mehrere Dateien bekommen kleine Vorschauen statt Icons.
+
+### Verbessert
+- Bildschirmfoto-Manager: Die <kbd>Leertaste</kbd> öffnet die Übersicht von macOS wie im Finder. Sie zeigt das ganze Bildschirmfoto, lässt sich vergrößern und auf Vollbild stellen; <kbd>←</kbd> <kbd>→</kbd> blättern weiter.
+
 ## [1.6.1] – 2026-12-14
 
 ### Behoben
@@ -78,6 +86,7 @@ Alle nennenswerten Änderungen an Schnipsel. Das Format folgt [Keep a Changelog]
 
 Erste veröffentlichte Version: Verlauf auf <kbd>⌘1</kbd>, Einfügen mit <kbd>1</kbd>–<kbd>9</kbd>, Suche, Vorschau, Texterkennung, Anheften, Ziehen & Ablegen, Liquid Glass.
 
+[1.6.2]: ../../releases/tag/v1.6.2
 [1.6.1]: ../../releases/tag/v1.6.1
 [1.6.0]: ../../releases/tag/v1.6.0
 [1.5.3]: ../../releases/tag/v1.5.3

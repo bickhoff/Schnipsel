@@ -24,13 +24,6 @@ struct LibraryView: View {
                 }
             }
             .animation(.smooth(duration: 0.35), value: library.selection)
-            .overlay {
-                if let path = library.previewPath, let record = library.records.first(where: { $0.path == path }) {
-                    QuickPreview(record: record, library: library)
-                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
-                }
-            }
-            .animation(.smooth(duration: 0.25), value: library.previewPath)
             .navigationTitle("")
         }
         .searchable(text: $query, placement: .toolbar, prompt: "Text, Objekte oder Titel")

@@ -100,10 +100,9 @@ final class ScreenshotLibrary {
     private(set) var records: [ScreenshotRecord] = []
     private(set) var analyzingPath: String?
     private(set) var isScanning = false
-    /// Gewählte Kachel und, mit der Leertaste, ihre große Vorschau.
+    /// Gewählte Kachel; die Leertaste zeigt sie in der Übersicht von macOS.
     var selection: String?
-    var previewPath: String?
-    /// Reihenfolge, in der ← und → durch die Vorschau blättern (so wie gerade angezeigt).
+    /// Reihenfolge, in der ← und → durch die Übersicht blättern (so wie gerade angezeigt).
     @ObservationIgnored var previewOrder: [String] = []
     var isPaused = false {
         didSet { if !isPaused { analyzeNext() } }
@@ -178,19 +177,6 @@ final class ScreenshotLibrary {
     }
 
     // MARK: - Analyse
-
-    /// Leertaste: Vorschau der gewählten Kachel öffnen oder schließen.
-    func togglePreview() {
-        previewPath = previewPath == nil ? selection : nil
-    }
-
-    func stepPreview(_ offset: Int) {
-        guard let current = previewPath, let index = previewOrder.firstIndex(of: current) else { return }
-        let next = index + offset
-        guard previewOrder.indices.contains(next) else { return }
-        previewPath = previewOrder[next]
-        selection = previewOrder[next]
-    }
 
     /// Beim Scrollen kurz innehalten: Texterkennung und Apple Intelligence teilen sich sonst die Grafik mit dem Raster.
     func holdAnalysis() {

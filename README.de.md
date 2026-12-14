@@ -44,7 +44,7 @@ Mit <kbd>1</kbd>–<kbd>9</kbd> fügst du einen Eintrag ein – standardmäßig 
 - **Bildschirmfotos** erscheinen automatisch im Verlauf, auch wenn macOS sie als Datei sichert (abschaltbar).
 - **Mitwachsende Liste:** Beim Scrollen wächst das Panel mit; gelöscht wird nichts automatisch.
 - **Suchen** durch einfaches Lostippen – unabhängig von Groß-/Kleinschreibung und Umlauten.
-- **Vorschau** mit der <kbd>Leertaste</kbd>: ganzer Text, Code, Bilder, Farben (HEX, RGB, HSL) und Dateien.
+- **Vorschau** mit der <kbd>Leertaste</kbd>: ganzer Text, Code, Bilder, Farben (HEX, RGB, HSL) und Dateien mit Quick-Look-Vorschau – bei einem PDF etwa die erste Seite.
 - **Text in Bildern erkennen** (Live Text, lokal): Bilder werden durchsuchbar, <kbd>⌥</kbd> + Zahl fügt den Text ein.
 - **Anheften** mit <kbd>⌘P</kbd>: Wichtiges bleibt oben mit fester Nummer.
 - **Ziehen & Ablegen** in jede App.
@@ -56,7 +56,7 @@ Mit <kbd>1</kbd>–<kbd>9</kbd> fügst du einen Eintrag ein – standardmäßig 
 - **Touch ID** für gesperrte Einträge (<kbd>⌘L</kbd>); **Passwörter** als Opt-in, gespeichert im Schlüsselbund.
 - **Erkannte Daten:** Termine, Adressen, Telefonnummern und Rechnungen werden zu anklickbaren Aktionen.
 - **iPhone-Kamera:** Dokumente mit dem iPhone scannen – der Text landet im Verlauf.
-- **Bildschirmfoto-Manager:** alle Screenshots nach Thema sortiert, mit Texterkennung, Objekterkennung und Apple Intelligence. <kbd>Leertaste</kbd> zeigt das gewählte Foto groß, <kbd>←</kbd> <kbd>→</kbd> blättern.
+- **Bildschirmfoto-Manager:** alle Screenshots nach Thema sortiert, mit Texterkennung, Objekterkennung und Apple Intelligence. <kbd>Leertaste</kbd> öffnet das gewählte Foto in der Übersicht wie im Finder, <kbd>←</kbd> <kbd>→</kbd> blättern.
 - **Rückblick:** ein Dashboard mit deiner Nutzung – woher, wann, wie viel gesparte Tippzeit.
 - **Liquid Glass** ab macOS 26, Trackpad-Haptik und fließende Animationen.
 - **Privat:** Alles bleibt auf deinem Mac. Inhalte aus Passwortmanagern (als vertraulich markiert) werden nie gespeichert.
@@ -103,7 +103,7 @@ Wie viel du kopierst, woher, wann und wie viel Tippzeit Schnipsel dir spart.
 | <kbd>⌫</kbd> | Eintrag entfernen (bei leerer Suche) |
 | <kbd>esc</kbd> | Vorschau, Suche oder Fenster schließen |
 
-Im Bildschirmfoto-Manager zeigt die <kbd>Leertaste</kbd> das gewählte Foto groß, <kbd>←</kbd> <kbd>→</kbd> blättern.
+Im Bildschirmfoto-Manager öffnet die <kbd>Leertaste</kbd> das gewählte Foto in der Übersicht, <kbd>←</kbd> <kbd>→</kbd> blättern.
 
 ## Installation
 
