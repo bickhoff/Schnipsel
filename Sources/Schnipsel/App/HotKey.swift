@@ -56,7 +56,7 @@ final class HotKey {
             guard let userData else { return noErr }
             let hotKey = Unmanaged<HotKey>.fromOpaque(userData).takeUnretainedValue()
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { hotKey.onPress?() }
+                hotKey.onPress?()
             }
             return noErr
         }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), &handler)

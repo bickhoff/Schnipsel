@@ -158,13 +158,20 @@ Liegt im Schlüsselbund ein eigenes Codesigning-Zertifikat namens **„Schnipsel
 
 | Pfad | Inhalt |
 | --- | --- |
-| `Sources/SchnipselCore` | Verlauf, Suche, Zwischenablage, Speicherung, Texterkennung – ohne Oberfläche, mit Tests |
-| `Sources/Schnipsel` | App: Menüleiste, Tastenkürzel, Panel, Einstellungen |
-| `Sources/Schnipsel/Views` | SwiftUI-Oberfläche |
-| `Tools` | Icon und Anleitung, beim Bauen gezeichnet |
-| `Tests` | Tests für den Kern |
+| `Sources/SchnipselCore` | Verlauf, Suche, Zwischenablage, Speicherung, Erkennung von Codes, Daten und Rechnungen, Statistik – ohne Oberfläche, mit Tests |
+| `Sources/Schnipsel/App` | Start, Menüleiste, globales Tastenkürzel, Einstellungen |
+| `Sources/Schnipsel/Panel` | Das Verlaufsfenster: Tastatur, Einfügen, Textcursor, Einfüge-Stapel |
+| `Sources/Schnipsel/Clipboard` | Beobachten der Zwischenablage, Verlauf und Nutzung im Speicher |
+| `Sources/Schnipsel/Screenshots` | Bildschirmfotos finden und im Hintergrund analysieren |
+| `Sources/Schnipsel/Services` | Apple Intelligence, Touch ID, Schlüsselbund, Bildwerkzeuge, iPhone-Kamera |
+| `Sources/Schnipsel/Views` | SwiftUI-Oberfläche, nach Fenster gegliedert |
+| `Sources/Schnipsel/Support` | `--snapshot <Ordner>` zeichnet die Bilder dieser Seite mit Beispieldaten |
+| `Tests` | Tests für den Kern (Swift Testing) |
+| `Tools` | Icon, Anleitung und DMG-Hintergrund, beim Bauen gezeichnet |
 | `Resources` | `Info.plist` und das Fensterlayout der DMG |
 | `docs` | Bilder für diese Seite |
+
+Der Code ist im Sprachmodus Swift 6 mit vollständiger Nebenläufigkeitsprüfung geschrieben.
 
 Gespeichert wird unter `~/Library/Application Support/Schnipsel`, nur für den eigenen Benutzer lesbar.
 

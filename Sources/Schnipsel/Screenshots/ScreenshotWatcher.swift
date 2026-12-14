@@ -33,13 +33,11 @@ final class ScreenshotWatcher {
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let allowed = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) != nil
             DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    guard let self, self.query != nil else { return }
-                    self.onAccessChange?(allowed)
-                    if allowed {
-                        self.stop()
-                        self.startQuery()
-                    }
+                guard let self, self.query != nil else { return }
+                self.onAccessChange?(allowed)
+                if allowed {
+                    self.stop()
+                    self.startQuery()
                 }
             }
         }
@@ -55,7 +53,9 @@ final class ScreenshotWatcher {
         query.notificationBatchingInterval = 0.5
         for name in [NSNotification.Name.NSMetadataQueryDidUpdate, .NSMetadataQueryDidFinishGathering] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: query, queue: .main) { [weak self] note in
-                MainActor.assumeIsolated { self?.handle(note) }
+                // Nur die Pfade verlassen den Beobachter, nicht die Mitteilung selbst.
+                let paths = Self.paths(in: note)
+                MainActor.assumeIsolated { self?.handle(paths) }
             })
         }
         query.start()
@@ -69,13 +69,15 @@ final class ScreenshotWatcher {
         observers.removeAll()
     }
 
-    private func handle(_ note: Notification) {
+    nonisolated private static func paths(in note: Notification) -> [String] {
         let keys = [NSMetadataQueryUpdateAddedItemsKey, NSMetadataQueryUpdateChangedItemsKey]
-        let items = keys.flatMap { note.userInfo?[$0] as? [NSMetadataItem] ?? [] }
-        for item in items {
-            guard let path = item.value(forAttribute: NSMetadataItemPathKey) as? String,
-                  ["png", "jpg", "jpeg", "heic", "tiff"].contains((path as NSString).pathExtension.lowercased()),
-                  seen.insert(path).inserted else { continue }
+        return keys.flatMap { note.userInfo?[$0] as? [NSMetadataItem] ?? [] }
+            .compactMap { $0.value(forAttribute: NSMetadataItemPathKey) as? String }
+            .filter { ["png", "jpg", "jpeg", "heic", "tiff"].contains(($0 as NSString).pathExtension.lowercased()) }
+    }
+
+    private func handle(_ paths: [String]) {
+        for path in paths where seen.insert(path).inserted {
             onScreenshot?(URL(fileURLWithPath: path))
         }
     }

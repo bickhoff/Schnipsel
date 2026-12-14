@@ -93,7 +93,7 @@ public struct Insights: Equatable, Sendable {
 
         func ranking(_ action: UsageEvent.Action) -> [AppCount] {
             let named = inRange.filter { $0.action == action && $0.app != nil }
-            return Dictionary(grouping: named) { $0.app! }
+            return Dictionary(grouping: named) { $0.app ?? "" }
                 .map { AppCount(name: $0.key, bundleID: $0.value.first?.bundleID, count: $0.value.count) }
                 .sorted { ($0.count, $1.name) > ($1.count, $0.name) }
                 .prefix(5).map { $0 }
@@ -102,17 +102,17 @@ public struct Insights: Equatable, Sendable {
         targets = ranking(.paste)
 
         let pasted = inRange.filter { $0.action == .paste && $0.fingerprint != nil && $0.preview?.isEmpty == false }
-        if let best = Dictionary(grouping: pasted, by: { $0.fingerprint! }).max(by: { $0.value.count < $1.value.count }),
+        if let best = Dictionary(grouping: pasted, by: { $0.fingerprint ?? "" }).max(by: { $0.value.count < $1.value.count }),
            best.value.count > 1 {
             favorite = (best.value.last?.preview ?? "", best.value.count)
         }
 
         // Tage in Folge mit Aktivität, bis heute (oder gestern).
         let active = Set(events.map { calendar.startOfDay(for: $0.date) })
-        var day = active.contains(today) ? today : calendar.date(byAdding: .day, value: -1, to: today)!
-        while active.contains(day) {
+        var day: Date? = active.contains(today) ? today : calendar.date(byAdding: .day, value: -1, to: today)
+        while let current = day, active.contains(current) {
             streak += 1
-            day = calendar.date(byAdding: .day, value: -1, to: day)!
+            day = calendar.date(byAdding: .day, value: -1, to: current)
         }
     }
 

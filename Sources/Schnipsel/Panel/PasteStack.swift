@@ -52,12 +52,11 @@ final class PasteStack {
         tap.stop()
         queue.removeAll()
         idleTimer?.cancel()
-        guard animated, let panel else { return hidePanel() }
+        guard animated, panel != nil else { return hidePanel() }
         model.isFinished = true
         model.next = nil
-        _ = panel
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in
-            MainActor.assumeIsolated { self?.hidePanel() }
+            self?.hidePanel()
         }
     }
 
@@ -82,7 +81,7 @@ final class PasteStack {
         if queue.isEmpty {
             // Das letzte ⌘V muss noch durch, danach endet der Stapel.
             DispatchQueue.main.async { [weak self] in
-                MainActor.assumeIsolated { self?.stop() }
+                self?.stop()
             }
         }
         return false
@@ -126,17 +125,15 @@ final class PasteStack {
         panel.orderFrontRegardless()
         model.isShown = false
         DispatchQueue.main.async { [model] in
-            MainActor.assumeIsolated { withAnimation(.smooth(duration: 0.3)) { model.isShown = true } }
+            withAnimation(.smooth(duration: 0.3)) { model.isShown = true }
         }
     }
 
     private func hidePanel() {
         withAnimation(.easeIn(duration: 0.18)) { model.isShown = false }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, !self.isActive else { return }
-                self.panel?.orderOut(nil)
-            }
+            guard let self, !self.isActive else { return }
+            self.panel?.orderOut(nil)
         }
     }
 }

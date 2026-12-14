@@ -179,7 +179,7 @@ final class PanelController: NSObject, NSWindowDelegate {
 
         // Erst im nächsten Durchlauf, damit SwiftUI den Ausgangszustand gezeichnet hat.
         DispatchQueue.main.async { [model] in
-            MainActor.assumeIsolated { model.isShown = true }
+            model.isShown = true
         }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.1
@@ -187,7 +187,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         }
     }
 
-    func close(then completion: (() -> Void)? = nil) {
+    func close(then completion: (@MainActor @Sendable () -> Void)? = nil) {
         guard isOpen else { return }
         isOpen = false
         generation += 1
@@ -424,12 +424,10 @@ final class PanelController: NSObject, NSWindowDelegate {
         ensureVisible()
         withAnimation(.easeOut(duration: 0.12)) { model.pastingID = item.id }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
-            MainActor.assumeIsolated {
-                self?.close {
-                    guard Paster.isAllowed else { return }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
-                        Paster.sendPasteKeystroke()
-                    }
+            self?.close {
+                guard Paster.isAllowed else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
+                    Paster.sendPasteKeystroke()
                 }
             }
         }

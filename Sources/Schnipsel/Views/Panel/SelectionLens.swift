@@ -109,10 +109,8 @@ final class LensMotion {
         restToken += 1
         let token = restToken
         DispatchQueue.main.asyncAfter(deadline: .now() + trailSpring.settlingDuration + 0.1) { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, self.restToken == token else { return }
-                self.isResting = true
-            }
+            guard let self, self.restToken == token else { return }
+            self.isResting = true
         }
     }
 

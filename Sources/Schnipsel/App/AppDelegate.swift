@@ -124,11 +124,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         recognitionQueue.async { [weak self] in
             let text = imageData.map(TextRecognizer.recognize(imageData:)) ?? url.map(TextRecognizer.recognize(imageAt:)) ?? ""
             DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    self?.store.setOCRText(text, fingerprint: fingerprint)
-                    self?.store.setRecognizing(fingerprint, false)
-                    self?.statusModel.isRecognizing = !(self?.store.recognizing.isEmpty ?? true)
-                }
+                self?.store.setOCRText(text, fingerprint: fingerprint)
+                self?.store.setRecognizing(fingerprint, false)
+                self?.statusModel.isRecognizing = !(self?.store.recognizing.isEmpty ?? true)
             }
         }
     }
@@ -140,7 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // Schreibtisch, Dokumente und Downloads sind geschützt: ohne Freigabe schlägt das Lesen fehl.
             guard let data = try? Data(contentsOf: url) else {
                 DispatchQueue.main.async {
-                    MainActor.assumeIsolated { self?.preferences.screenshotAccessDenied = true }
+                    self?.preferences.screenshotAccessDenied = true
                 }
                 return
             }
@@ -148,14 +146,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             result.item.sourceApp = "Bildschirmfoto"
             result.item.sourceBundleID = "com.apple.screenshot.launcher"
             DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    self.preferences.screenshotAccessDenied = false
-                    withAnimation(.smooth(duration: 0.3)) {
-                        self.store.add(result.item, blob: result.blob)
-                    }
-                    self.recognizeText(in: result.item, imageData: result.blob)
+                guard let self else { return }
+                self.preferences.screenshotAccessDenied = false
+                withAnimation(.smooth(duration: 0.3)) {
+                    self.store.add(result.item, blob: result.blob)
                 }
+                self.recognizeText(in: result.item, imageData: result.blob)
             }
         }
     }
@@ -204,22 +200,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             image.item.ocrText = texts[0]
             let fullText = texts.filter { !$0.isEmpty }.joined(separator: "\n\n")
             DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    withAnimation(.smooth(duration: 0.3)) {
-                        self.store.add(image.item, blob: image.blob)
-                    }
-                    var selected = image.item.id
-                    if !fullText.isEmpty {
-                        var text = ClipItem.text(fullText)
-                        text.sourceApp = "iPhone-Kamera"
-                        text.remote = true
-                        withAnimation(.smooth(duration: 0.3)) { self.store.add(text, blob: text.blobName == nil ? nil : Data(fullText.utf8)) }
-                        selected = text.id
-                    }
-                    self.statusModel.captures += 1
-                    self.panel.didImportDocument(selecting: selected)
+                guard let self else { return }
+                withAnimation(.smooth(duration: 0.3)) {
+                    self.store.add(image.item, blob: image.blob)
                 }
+                var selected = image.item.id
+                if !fullText.isEmpty {
+                    var text = ClipItem.text(fullText)
+                    text.sourceApp = "iPhone-Kamera"
+                    text.remote = true
+                    withAnimation(.smooth(duration: 0.3)) { self.store.add(text, blob: text.blobName == nil ? nil : Data(fullText.utf8)) }
+                    selected = text.id
+                }
+                self.statusModel.captures += 1
+                self.panel.didImportDocument(selecting: selected)
             }
         }
     }
@@ -309,7 +303,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func scanWithPhone() {
         panel.open()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-            MainActor.assumeIsolated { self?.panel.startCameraImport() }
+            self?.panel.startCameraImport()
         }
     }
 

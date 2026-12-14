@@ -85,7 +85,7 @@ public enum PasteboardReader {
         let imageType = [NSPasteboard.PasteboardType.png, .tiff].first(where: types.contains)
 
         // „Bild kopieren“ im Browser liefert oft zusätzlich die Adresse – dann zählt das Bild.
-        let textIsOnlyAddress = hasText && Classifier.classify(text!) == .link
+        let textIsOnlyAddress = hasText && text.map(Classifier.classify) == .link
         if let imageType, !hasText || textIsOnlyAddress,
            let data = pasteboard.data(forType: imageType), data.count <= maxImageBytes {
             return .image(data)

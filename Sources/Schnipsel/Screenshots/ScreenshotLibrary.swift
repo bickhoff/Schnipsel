@@ -136,14 +136,12 @@ final class ScreenshotLibrary {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let found = Self.scan(folder, known: known)
             DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    self.records = found.sorted { $0.date > $1.date }
-                    self.cache = Dictionary(found.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
-                    self.isScanning = false
-                    self.scheduleSave()
-                    self.analyzeNext()
-                }
+                guard let self else { return }
+                self.records = found.sorted { $0.date > $1.date }
+                self.cache = Dictionary(found.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
+                self.isScanning = false
+                self.scheduleSave()
+                self.analyzeNext()
             }
         }
     }
@@ -209,7 +207,7 @@ final class ScreenshotLibrary {
         let wait = holdUntil - ProcessInfo.processInfo.systemUptime
         if wait > 0 {
             DispatchQueue.main.asyncAfter(deadline: .now() + wait + 0.05) { [weak self] in
-                MainActor.assumeIsolated { self?.analyzeNext() }
+                self?.analyzeNext()
             }
             return
         }

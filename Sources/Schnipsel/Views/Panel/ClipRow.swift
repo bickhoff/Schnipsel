@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Eine Zeile. Ihr Hintergrund ist die gemeinsame Linse, die Zeile selbst bleibt ruhig.
 /// Gleichheit ohne die Handler: Beim Scrollen wird eine Zeile nur verschoben, nicht neu gezeichnet.
-struct ClipRow: View, Equatable {
+struct ClipRow: View, @preconcurrency Equatable {
     static func == (lhs: ClipRow, rhs: ClipRow) -> Bool {
         lhs.index == rhs.index && lhs.isSelected == rhs.isSelected && lhs.isHovered == rhs.isHovered
             && lhs.isPasting == rhs.isPasting && lhs.isRecognizing == rhs.isRecognizing

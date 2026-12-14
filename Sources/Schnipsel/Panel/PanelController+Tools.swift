@@ -108,7 +108,7 @@ extension PanelController {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
                 Paster.sendPasteKeystroke()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                    MainActor.assumeIsolated { self?.stack.start(items, near: FocusProbe.current().caret) }
+                    self?.stack.start(items, near: FocusProbe.current().caret)
                 }
             }
         }
@@ -276,23 +276,21 @@ extension PanelController {
             let png = (try? Data(contentsOf: url)).flatMap(ImageTools.liftSubject(from:))
             let result = png.flatMap { Capture.image($0).makeItem() }
             DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    guard let self, self.isOpen else { return }
-                    guard var result else { return self.showToast("Kein Motiv gefunden") }
-                    result.item.sourceApp = "Freigestellt"
-                    result.item.sourceBundleID = item.sourceBundleID
-                    result.item.ocrText = ""
-                    withAnimation(.smooth(duration: 0.3)) {
-                        self.store.add(result.item, blob: result.blob)
-                    }
-                    self.model.toast = nil
-                    guard let index = self.model.displayed.firstIndex(where: { $0.id == result.item.id }) else { return }
-                    self.model.selection = index
-                    self.model.liftedID = result.item.id
-                    self.ensureVisible()
-                    self.showPreview(of: result.item)
-                    self.haptic(.levelChange)
+                guard let self, self.isOpen else { return }
+                guard var result else { return self.showToast("Kein Motiv gefunden") }
+                result.item.sourceApp = "Freigestellt"
+                result.item.sourceBundleID = item.sourceBundleID
+                result.item.ocrText = ""
+                withAnimation(.smooth(duration: 0.3)) {
+                    self.store.add(result.item, blob: result.blob)
                 }
+                self.model.toast = nil
+                guard let index = self.model.displayed.firstIndex(where: { $0.id == result.item.id }) else { return }
+                self.model.selection = index
+                self.model.liftedID = result.item.id
+                self.ensureVisible()
+                self.showPreview(of: result.item)
+                self.haptic(.levelChange)
             }
         }
     }
@@ -324,10 +322,8 @@ extension PanelController {
         withAnimation(.smooth(duration: 0.25)) { model.toast = text }
         guard !sticky else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-            MainActor.assumeIsolated {
-                guard self?.model.toast == text else { return }
-                withAnimation(.smooth(duration: 0.25)) { self?.model.toast = nil }
-            }
+            guard self?.model.toast == text else { return }
+            withAnimation(.smooth(duration: 0.25)) { self?.model.toast = nil }
         }
     }
 

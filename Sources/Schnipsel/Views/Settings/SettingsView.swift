@@ -103,7 +103,7 @@ struct SettingsView: View {
                     Text("Lokal auf diesem Mac. Bilder werden so durchsuchbar und lassen sich mit ⌥ als Text einfügen.")
                 }
                 Toggle(isOn: Binding(get: { preferences.launchesAtLogin },
-                                     set: preferences.setLaunchesAtLogin)) {
+                                     set: { preferences.setLaunchesAtLogin($0) })) {
                     Text("Beim Anmelden starten")
                     if let error = preferences.loginItemError {
                         Text(error).foregroundStyle(.red)

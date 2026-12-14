@@ -182,7 +182,7 @@ struct Entrance: ViewModifier {
 }
 
 /// Zahl, die beim Erscheinen von 0 hochzählt.
-struct CountUp: View, Animatable {
+struct CountUp: View, @preconcurrency Animatable {
     var value: Double
     var decimals = 0
 

@@ -44,10 +44,8 @@ final class CameraImporter {
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.bounds.height), in: view)
         // Wird nichts gewählt, wartet Schnipsel nicht ewig.
         DispatchQueue.main.asyncAfter(deadline: .now() + 180) { [weak self] in
-            MainActor.assumeIsolated {
-                self?.isWaiting = false
-                self?.deviceItem = nil
-            }
+            self?.isWaiting = false
+            self?.deviceItem = nil
         }
     }
 
@@ -88,7 +86,7 @@ final class CameraImporter {
     }
 }
 
-final class RequestorView: NSView, NSServicesMenuRequestor {
+final class RequestorView: NSView, @preconcurrency NSServicesMenuRequestor {
     var onRead: ((NSPasteboard) -> Bool)?
 
     override var acceptsFirstResponder: Bool { true }

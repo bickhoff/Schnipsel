@@ -69,7 +69,7 @@ final class ClipboardMonitor {
                 result.item.sourceBundleID = bundleID
             }
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { self?.onCapture?(result.item, result.blob, result.formatting) }
+                self?.onCapture?(result.item, result.blob, result.formatting)
             }
         }
     }
