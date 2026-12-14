@@ -45,19 +45,40 @@ enum Snapshot {
         renderDashboard(to: folder.appendingPathComponent("13-rueckblick.png"))
         renderLibrary(to: folder.appendingPathComponent("14-bildschirmfotos.png"), scheme: .light)
         renderLibrary(to: folder.appendingPathComponent("15-bildschirmfotos-dunkel.png"), scheme: .dark)
+        // Einzelbilder ohne Hintergrund für das Demo-GIF der README (Tools/make_demo_gif.swift).
+        let query = de ? "dank" : "than"
+        var demo: [(String, ColorScheme, (PanelModel) -> Void)] = [("demo-liste", .light, { $0.selection = 0 })]
+        for length in 1...query.count {
+            let typed = String(query.prefix(length))
+            demo.append(("demo-suche-\(length)", .light, { model in
+                model.query = typed
+                model.displayed = store.filtered(SearchQuery(typed))
+            }))
+        }
+        for (name, scheme, configure) in demo {
+            let model = panelModel(items)
+            configure(model)
+            write(HistoryView(store: store, model: model, actions: PanelActions()), model: model, scheme: scheme,
+                  backdrop: false, to: folder.appendingPathComponent(name + ".png"))
+        }
         for (name, scheme, configure) in variants {
-            let model = PanelModel()
-            model.isShown = true
-            model.displayed = items
-            model.totalCount = items.count
-            model.baseListHeight = Metrics.listHeight(rows: 6)
-            model.listHeight = model.baseListHeight
-            model.maxListHeight = Metrics.listHeight(rows: 9)
-            model.previewHeight = 340
+            let model = panelModel(items)
             configure(model)
             write(HistoryView(store: store, model: model, actions: PanelActions()), model: model, scheme: scheme,
                   to: folder.appendingPathComponent(name + ".png"))
         }
+    }
+
+    private static func panelModel(_ items: [ClipItem]) -> PanelModel {
+        let model = PanelModel()
+        model.isShown = true
+        model.displayed = items
+        model.totalCount = items.count
+        model.baseListHeight = Metrics.listHeight(rows: 6)
+        model.listHeight = model.baseListHeight
+        model.maxListHeight = Metrics.listHeight(rows: 9)
+        model.previewHeight = 340
+        return model
     }
 
     private static func preview(_ model: PanelModel, _ id: ClipItem.ID?, _ store: HistoryStore) {
@@ -72,11 +93,11 @@ enum Snapshot {
         model.previewID = id
     }
 
-    private static func write(_ view: HistoryView, model: PanelModel, scheme: ColorScheme, to url: URL) {
+    private static func write(_ view: HistoryView, model: PanelModel, scheme: ColorScheme, backdrop: Bool = true, to url: URL) {
         let height = Metrics.chromeHeight(banner: !model.canPaste) + model.visibleListHeight
         let size = CGSize(width: Metrics.width + 2 * Metrics.margin, height: height + 2 * Metrics.margin)
         let content = ZStack(alignment: .top) {
-            Backdrop(dark: scheme == .dark)
+            if backdrop { Backdrop(dark: scheme == .dark) }
             view
         }
         .frame(width: size.width, height: size.height)

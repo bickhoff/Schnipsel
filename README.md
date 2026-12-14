@@ -31,7 +31,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/en/history-light.jpg" width="640" alt="Schnipsel showing the clipboard history">
+  <img src="docs/en/demo.gif" width="640" alt="Demo: ⌘1 opens Schnipsel at the text cursor, 1 pastes the first item, typing searches and ↩ pastes the match">
 </p>
 
 Schnipsel (German for “snippet”) remembers everything you copy and brings it up with <kbd>⌘1</kbd> right at your text cursor.
@@ -182,7 +182,7 @@ If your keychain contains a code signing certificate named **“Schnipsel”**, 
 | `Sources/Schnipsel/Views` | SwiftUI interface, organized by window |
 | `Sources/Schnipsel/Support` | Localization helpers; `--snapshot <folder>` renders the images on this page with sample data |
 | `Tests` | Tests for the core (Swift Testing) |
-| `Tools` | Icon, setup guide and DMG background, drawn at build time; translation check |
+| `Tools` | Icon, setup guide and DMG background, drawn at build time; demo GIF and social preview; translation check |
 | `Resources` | `Info.plist`, translations and the DMG window layout |
 | `docs` | Images for this page |
 

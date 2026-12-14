@@ -31,7 +31,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/verlauf-hell.jpg" width="640" alt="Schnipsel mit Verlauf">
+  <img src="docs/demo.gif" width="640" alt="Demo: ⌘1 öffnet Schnipsel am Textcursor, 1 fügt den ersten Eintrag ein, Tippen sucht und ↩ fügt den Treffer ein">
 </p>
 
 Schnipsel merkt sich alles, was du kopierst, und legt es dir mit <kbd>⌘1</kbd> direkt an die Einfügemarke.
@@ -182,7 +182,7 @@ Liegt im Schlüsselbund ein eigenes Codesigning-Zertifikat namens **„Schnipsel
 | `Sources/Schnipsel/Views` | SwiftUI-Oberfläche, nach Fenster gegliedert |
 | `Sources/Schnipsel/Support` | Hilfen für Übersetzungen; `--snapshot <Ordner>` zeichnet die Bilder dieser Seite mit Beispieldaten |
 | `Tests` | Tests für den Kern (Swift Testing) |
-| `Tools` | Icon, Anleitung und DMG-Hintergrund, beim Bauen gezeichnet; Prüfung der Übersetzungen |
+| `Tools` | Icon, Anleitung und DMG-Hintergrund, beim Bauen gezeichnet; Demo-GIF und Vorschaubild; Prüfung der Übersetzungen |
 | `Resources` | `Info.plist`, Übersetzungen und das Fensterlayout der DMG |
 | `docs` | Bilder für diese Seite |
 
