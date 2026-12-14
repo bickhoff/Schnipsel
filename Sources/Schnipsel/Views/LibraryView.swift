@@ -6,72 +6,103 @@ import SwiftUI
 struct LibraryView: View {
     let library: ScreenshotLibrary
 
-    enum Filter: Hashable {
-        case all, today, week, category(ScreenshotCategory)
-    }
-
-    @State private var filter: Filter = .all
+    @State private var filter: LibraryFilter = .all
     @State private var query = ""
     @State private var selection: String?
 
     var body: some View {
         NavigationSplitView {
-            sidebar
+            LibrarySidebar(library: library, filter: $filter)
                 .navigationSplitViewColumnWidth(min: 220, ideal: 240)
         } detail: {
             HStack(spacing: 0) {
-                grid
-                if let record = selectedRecord {
-                    Divider()
+                LibraryContent(library: library, records: library.records, filter: $filter, query: query,
+                               selection: $selection)
+                if let record = selection.flatMap({ path in library.records.first { $0.path == path } }) {
                     Inspector(record: record, library: library, close: { selection = nil })
                         .frame(width: 340)
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
-            .animation(.smooth(duration: 0.3), value: selection)
+            .animation(.smooth(duration: 0.35), value: selection)
+            .navigationTitle("")
         }
         .searchable(text: $query, placement: .toolbar, prompt: "Text, Objekte oder Titel")
-        .frame(minWidth: 900, minHeight: 560)
+        .frame(minWidth: 940, minHeight: 600)
         .onAppear { library.refresh() }
     }
+}
 
-    private var selectedRecord: ScreenshotRecord? {
-        selection.flatMap { path in library.records.first { $0.path == path } }
+enum LibraryFilter: Hashable {
+    case all, today, week, category(ScreenshotCategory)
+
+    var title: String {
+        switch self {
+        case .all: "Alle Bildschirmfotos"
+        case .today: "Heute"
+        case .week: "Letzte 7 Tage"
+        case .category(let category): category.title
+        }
     }
 
-    // MARK: Seitenleiste
+    var symbol: String {
+        switch self {
+        case .all: "photo.on.rectangle.angled"
+        case .today: "sun.max"
+        case .week: "calendar"
+        case .category(let category): category.symbol
+        }
+    }
 
-    private var sidebar: some View {
+    var tint: Color {
+        if case .category(let category) = self { return Color(nsColor: category.tint) }
+        return .accentColor
+    }
+
+    func includes(_ record: ScreenshotRecord) -> Bool {
+        switch self {
+        case .all: true
+        case .today: Calendar.current.isDateInToday(record.date)
+        case .week: record.date > Date().addingTimeInterval(-7 * 86_400)
+        case .category(let category): record.category == category
+        }
+    }
+}
+
+// MARK: - Seitenleiste
+
+private struct LibrarySidebar: View {
+    let library: ScreenshotLibrary
+    @Binding var filter: LibraryFilter
+
+    var body: some View {
         let records = library.records
-        let calendar = Calendar.current
-        return VStack(spacing: 0) {
+        VStack(spacing: 0) {
             List(selection: Binding(get: { filter }, set: { filter = $0 ?? .all })) {
                 Section("Bibliothek") {
-                    row("Alle Bildschirmfotos", "photo.on.rectangle", records.count, .all)
-                    row("Heute", "sun.max", records.filter { calendar.isDateInToday($0.date) }.count, .today)
-                    row("Letzte 7 Tage", "calendar",
-                        records.filter { $0.date > Date().addingTimeInterval(-7 * 86_400) }.count, .week)
+                    ForEach([LibraryFilter.all, .today, .week], id: \.self) { item in
+                        row(item, records.filter(item.includes).count)
+                    }
                 }
                 Section("Themen") {
                     ForEach(ScreenshotCategory.allCases) { category in
                         let count = records.filter { $0.category == category }.count
-                        if count > 0 {
-                            row(category.title, category.symbol, count, .category(category), tint: Color(nsColor: category.tint))
-                        }
+                        if count > 0 { row(.category(category), count) }
                     }
                 }
             }
             .listStyle(.sidebar)
-            progress
+            .animation(.smooth(duration: 0.3), value: records.map(\.category))
+            AnalysisStatus(library: library)
         }
     }
 
-    private func row(_ title: String, _ symbol: String, _ count: Int, _ tag: Filter, tint: Color = .accentColor) -> some View {
+    private func row(_ item: LibraryFilter, _ count: Int) -> some View {
         HStack {
             Label {
-                Text(title)
+                Text(item.title)
             } icon: {
-                Image(systemName: symbol).foregroundStyle(tint)
+                Image(systemName: item.symbol).foregroundStyle(item.tint)
             }
             Spacer()
             Text("\(count)")
@@ -80,139 +111,156 @@ struct LibraryView: View {
                 .monospacedDigit()
                 .contentTransition(.numericText(value: Double(count)))
         }
-        .tag(tag)
+        .tag(item)
     }
+}
 
-    /// Fortschritt der Analyse, mit Pause.
-    private var progress: some View {
+/// Fortschritt der Analyse, mit Pause.
+private struct AnalysisStatus: View {
+    let library: ScreenshotLibrary
+
+    var body: some View {
         let total = library.records.count
         let done = library.analyzedCount
-        return VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             if total > 0 && done < total {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     Image(systemName: Intelligence.isAvailable ? "sparkles" : "text.viewfinder")
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Intelligence.isAvailable ? AnyShapeStyle(IntelligenceGlow.gradient) : AnyShapeStyle(Color.accentColor))
                         .symbolEffect(.pulse, isActive: !library.isPaused)
-                    Text(library.isPaused ? "Analyse pausiert" : "Analysiere \(done) von \(total)")
-                        .font(.system(size: 11, weight: .medium))
-                        .monospacedDigit()
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(library.isPaused ? "Analyse pausiert" : "Wird sortiert …")
+                            .font(.system(size: 11.5, weight: .semibold))
+                        Text("\(done) von \(total)")
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                            .contentTransition(.numericText(value: Double(done)))
+                    }
                     Spacer()
-                    Button {
-                        library.isPaused.toggle()
-                    } label: {
+                    Button { library.isPaused.toggle() } label: {
                         Image(systemName: library.isPaused ? "play.fill" : "pause.fill")
+                            .font(.system(size: 10, weight: .bold))
+                            .frame(width: 24, height: 24)
+                            .background(Circle().fill(Color.primary.opacity(0.08)))
                     }
                     .buttonStyle(.plain)
-                    .help(library.isPaused ? "Weiter analysieren" : "Analyse pausieren")
+                    .help(library.isPaused ? "Weiter sortieren" : "Pausieren")
                 }
-                ProgressView(value: Double(done), total: Double(max(total, 1)))
-                    .progressViewStyle(.linear)
-                    .tint(.accentColor)
+                GeometryReader { geometry in
+                    Capsule().fill(Color.primary.opacity(0.08))
+                        .overlay(alignment: .leading) {
+                            Capsule()
+                                .fill(Intelligence.isAvailable ? AnyShapeStyle(IntelligenceGlow.gradient) : AnyShapeStyle(Color.accentColor))
+                                .frame(width: max(6, geometry.size.width * Double(done) / Double(max(total, 1))))
+                                .animation(.smooth(duration: 0.6), value: done)
+                        }
+                }
+                .frame(height: 5)
             } else if total > 0 {
-                Label("Alle \(total) analysiert", systemImage: "checkmark.circle.fill")
-                    .font(.system(size: 11, weight: .medium))
+                Label("Alle \(total) sortiert", systemImage: "checkmark.circle.fill")
+                    .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(.secondary)
             }
-            Text(Intelligence.isAvailable ? "Mit Apple Intelligence, Texterkennung und Objekterkennung – alles lokal."
-                                          : "Mit Texterkennung und Objekterkennung – alles lokal.")
-                .font(.system(size: 10))
-                .foregroundStyle(.tertiary)
         }
-        .padding(12)
+        .padding(14)
+    }
+}
+
+// MARK: - Inhalt
+
+struct LibraryContent: View {
+    let library: ScreenshotLibrary
+    let records: [ScreenshotRecord]
+    @Binding var filter: LibraryFilter
+    let query: String
+    @Binding var selection: String?
+
+    var body: some View {
+        let shown = filtered
+        SnapshotSafeScroll {
+            VStack(alignment: .leading, spacing: 26) {
+                header(count: shown.count)
+                if filter == .all && query.isEmpty && records.contains(where: \.isAnalyzed) {
+                    ThemeGallery(records: records) { filter = .category($0) }
+                }
+                if records.isEmpty {
+                    emptyState
+                } else if shown.isEmpty {
+                    ContentUnavailableView.search(text: query).padding(.top, 40)
+                } else {
+                    ForEach(sections(shown), id: \.title) { section in
+                        VStack(alignment: .leading, spacing: 14) {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(section.title).font(.system(size: 17, weight: .bold))
+                                Text("\(section.records.count)")
+                                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(.secondary)
+                            }
+                            TileGrid(count: section.records.count) { index in
+                                let record = section.records[index]
+                                Tile(record: record, index: index, isSelected: selection == record.path,
+                                     isAnalyzing: library.analyzingPath == record.path, library: library) {
+                                    selection = selection == record.path ? nil : record.path
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 28)
+            .padding(.top, 16)
+            .padding(.bottom, 30)
+            .animation(.smooth(duration: 0.4), value: filter)
+        }
+        .background(Backdrop(tint: filter.tint))
     }
 
-    // MARK: Raster
-
     private var filtered: [ScreenshotRecord] {
-        let calendar = Calendar.current
         let search = SearchQuery(query)
-        return library.records.filter { record in
-            let matchesFilter: Bool = switch filter {
-            case .all: true
-            case .today: calendar.isDateInToday(record.date)
-            case .week: record.date > Date().addingTimeInterval(-7 * 86_400)
-            case .category(let category): record.category == category
+        return records.filter { filter.includes($0) && (search.isEmpty || search.matches(key: $0.searchKey)) }
+    }
+
+    private func header(count: Int) -> some View {
+        HStack(alignment: .center, spacing: 14) {
+            Image(systemName: filter.symbol)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 46, height: 46)
+                .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(filter.tint.gradient))
+                .shadow(color: filter.tint.opacity(0.4), radius: 10, y: 4)
+                .contentTransition(.symbolEffect(.replace))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(filter.title)
+                    .font(.system(size: 26, weight: .bold, design: .rounded))
+                    .contentTransition(.opacity)
+                Text(count == 1 ? "1 Bildschirmfoto" : "\(count.formatted()) Bildschirmfotos")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                    .contentTransition(.numericText(value: Double(count)))
             }
-            return matchesFilter && (search.isEmpty || search.matches(key: record.searchKey))
+            Spacer()
         }
+        .id(filter)
+        .transition(.opacity.combined(with: .offset(y: 6)))
     }
 
     /// Nach Zeit gruppiert: Heute, Gestern, Diese Woche, dann Monate.
-    private var sections: [(title: String, records: [ScreenshotRecord])] {
+    private func sections(_ records: [ScreenshotRecord]) -> [(title: String, records: [ScreenshotRecord])] {
         let calendar = Calendar.current
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "de_DE")
         formatter.dateFormat = "LLLL yyyy"
-        var result: [(String, [ScreenshotRecord])] = []
-        for record in filtered {
-            let title: String
-            if calendar.isDateInToday(record.date) {
-                title = "Heute"
-            } else if calendar.isDateInYesterday(record.date) {
-                title = "Gestern"
-            } else if record.date > Date().addingTimeInterval(-7 * 86_400) {
-                title = "Diese Woche"
-            } else {
-                title = formatter.string(from: record.date)
-            }
-            if result.last?.0 == title { result[result.count - 1].1.append(record) } else { result.append((title, [record])) }
+        var result: [(title: String, records: [ScreenshotRecord])] = []
+        for record in records {
+            let title = calendar.isDateInToday(record.date) ? "Heute"
+                : calendar.isDateInYesterday(record.date) ? "Gestern"
+                : record.date > Date().addingTimeInterval(-7 * 86_400) ? "Diese Woche"
+                : formatter.string(from: record.date)
+            if result.last?.title == title { result[result.count - 1].records.append(record) } else { result.append((title, [record])) }
         }
         return result
-    }
-
-    private var grid: some View {
-        ScrollView {
-            if library.records.isEmpty {
-                emptyState
-            } else if filtered.isEmpty {
-                ContentUnavailableView.search(text: query)
-                    .padding(.top, 80)
-            } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 200, maximum: 280), spacing: 16)], spacing: 18,
-                          pinnedViews: [.sectionHeaders]) {
-                    ForEach(sections, id: \.title) { section in
-                        Section {
-                            ForEach(section.records) { record in
-                                Tile(record: record, isSelected: selection == record.path,
-                                     isAnalyzing: library.analyzingPath == record.path)
-                                    .onTapGesture { selection = selection == record.path ? nil : record.path }
-                                    .simultaneousGesture(TapGesture(count: 2).onEnded { library.open(record) })
-                                    .contextMenu { contextMenu(record) }
-                            }
-                        } header: {
-                            HStack {
-                                Text(section.title).font(.system(size: 15, weight: .bold))
-                                Text("\(section.records.count)").font(.system(size: 12)).foregroundStyle(.secondary)
-                                Spacer()
-                            }
-                            .padding(.vertical, 6)
-                            .background(.bar)
-                        }
-                    }
-                }
-                .padding(20)
-            }
-        }
-        .navigationTitle(navigationTitle)
-    }
-
-    private var navigationTitle: String {
-        switch filter {
-        case .all: "Bildschirmfotos"
-        case .today: "Heute"
-        case .week: "Letzte 7 Tage"
-        case .category(let category): category.title
-        }
-    }
-
-    @ViewBuilder
-    private func contextMenu(_ record: ScreenshotRecord) -> some View {
-        Button("Öffnen") { library.open(record) }
-        Button("Bild kopieren") { library.copyImage(record) }
-        Button("Text kopieren") { library.copyText(record) }.disabled(record.text?.isEmpty ?? true)
-        Button("Im Finder zeigen") { library.reveal(record) }
-        Divider()
-        Button("In den Papierkorb", role: .destructive) { library.moveToTrash(record) }
     }
 
     private var emptyState: some View {
@@ -222,11 +270,109 @@ struct LibraryView: View {
                 .foregroundStyle(.secondary)
             Text(library.isScanning ? "Bildschirmfotos werden gesucht …" : "Keine Bildschirmfotos gefunden")
                 .font(.system(size: 15, weight: .semibold))
-            Text("Schnipsel zeigt hier alles aus deinem Screenshot-Ordner: \(ScreenshotWatcher.folder.lastPathComponent).")
+            Text("Schnipsel zeigt hier alles aus deinem Screenshot-Ordner „\(ScreenshotWatcher.folder.lastPathComponent)“.")
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 120)
+        .padding(.top, 100)
+    }
+}
+
+/// Weicher Farbschimmer in der Farbe des gewählten Themas.
+private struct Backdrop: View {
+    let tint: Color
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Color(nsColor: .windowBackgroundColor)
+            Circle().fill(tint.opacity(0.14)).frame(width: 560).blur(radius: 140).offset(x: -140, y: -260)
+            Circle().fill(Color.accentColor.opacity(0.06)).frame(width: 480).blur(radius: 140).offset(x: 520, y: 380)
+        }
+        .animation(.smooth(duration: 0.6), value: tint)
+        .ignoresSafeArea()
+    }
+}
+
+// MARK: - Themen-Galerie
+
+/// Große Karten je Thema mit dem neuesten Bildschirmfoto als Titelbild.
+private struct ThemeGallery: View {
+    let records: [ScreenshotRecord]
+    let select: (ScreenshotCategory) -> Void
+
+    @State private var appeared = false
+    @Environment(\.isSnapshot) private var isSnapshot
+
+    var body: some View {
+        let themes = ScreenshotCategory.allCases.compactMap { category -> (ScreenshotCategory, [ScreenshotRecord])? in
+            let matching = records.filter { $0.category == category }
+            return matching.isEmpty ? nil : (category, matching)
+        }.sorted { $0.1.count > $1.1.count }
+
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Themen").font(.system(size: 17, weight: .bold))
+            SnapshotSafeHorizontalScroll {
+                HStack(spacing: 14) {
+                    ForEach(Array(themes.prefix(isSnapshot ? 4 : 99).enumerated()), id: \.element.0) { index, theme in
+                        ThemeCard(category: theme.0, cover: theme.1.first, count: theme.1.count) { select(theme.0) }
+                            .opacity(appeared || isSnapshot ? 1 : 0)
+                            .offset(x: appeared || isSnapshot ? 0 : 24)
+                            .animation(.smooth(duration: 0.5).delay(Double(index) * 0.05), value: appeared)
+                    }
+                }
+                .padding(.vertical, 6)
+            }
+        }
+        .onAppear { appeared = true }
+    }
+}
+
+private struct ThemeCard: View {
+    let category: ScreenshotCategory
+    let cover: ScreenshotRecord?
+    let count: Int
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        let tint = Color(nsColor: category.tint)
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        Button(action: action) {
+            ZStack(alignment: .bottomLeading) {
+                Color.clear
+                    .overlay {
+                        if let cover { Thumbnail(url: cover.url, maxPixel: 480).blur(radius: 3) }
+                    }
+                    .clipped()
+                    .scaleEffect(isHovered ? 1.08 : 1.02)
+                // Verlauf in Themenfarbe: das Titelbild schimmert nur durch, die Schrift bleibt ruhig lesbar.
+                LinearGradient(colors: [tint.opacity(0.55), tint.opacity(0.95)], startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: [.white.opacity(0.18), .clear], startPoint: .topLeading, endPoint: .center)
+                VStack(alignment: .leading, spacing: 4) {
+                    Image(systemName: category.symbol)
+                        .font(.system(size: 15, weight: .bold))
+                        .frame(width: 30, height: 30)
+                        .background(Circle().fill(.white.opacity(0.25)))
+                    Spacer()
+                    Text(category.title)
+                        .font(.system(size: 14, weight: .bold))
+                        .lineLimit(1)
+                    Text(count == 1 ? "1 Foto" : "\(count) Fotos")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .opacity(0.85)
+                }
+                .foregroundStyle(.white)
+                .padding(14)
+            }
+            .frame(width: 190, height: 130)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(.white.opacity(0.25), lineWidth: 0.5))
+            .shadow(color: tint.opacity(isHovered ? 0.45 : 0.2), radius: isHovered ? 16 : 8, y: isHovered ? 8 : 4)
+            .scaleEffect(isHovered ? 1.03 : 1)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in withAnimation(.smooth(duration: 0.25)) { isHovered = hovering } }
     }
 }
 
@@ -234,69 +380,111 @@ struct LibraryView: View {
 
 private struct Tile: View {
     let record: ScreenshotRecord
+    let index: Int
     let isSelected: Bool
     let isAnalyzing: Bool
+    let library: ScreenshotLibrary
+    let select: () -> Void
 
     @State private var isHovered = false
     @State private var appeared = false
+    @Environment(\.isSnapshot) private var isSnapshot
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        VStack(alignment: .leading, spacing: 8) {
-            Thumbnail(url: record.url, maxPixel: 520)
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        VStack(alignment: .leading, spacing: 10) {
+            // Fester Rahmen 16:10; das Bild füllt ihn und wird zugeschnitten.
+            Color.primary.opacity(0.04)
                 .aspectRatio(16 / 10, contentMode: .fit)
-                .frame(maxWidth: .infinity)
-                .background(Color.primary.opacity(0.05))
+                .overlay { Thumbnail(url: record.url, maxPixel: 560) }
+                .overlay { if isAnalyzing { ScanBeam() } }
                 .clipShape(shape)
-                .overlay {
-                    if isAnalyzing { ScanBeam().clipShape(shape) }
-                }
-                .overlay(shape.strokeBorder(isSelected ? Color.accentColor : Color.primary.opacity(0.08),
+                .overlay(shape.strokeBorder(isSelected ? Color.accentColor : Color.primary.opacity(0.1),
                                             lineWidth: isSelected ? 3 : 0.5))
                 .overlay(alignment: .topLeading) {
                     if let category = record.category {
-                        Image(systemName: category.symbol)
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 22, height: 22)
-                            .background(Circle().fill(Color(nsColor: category.tint)))
-                            .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
-                            .padding(7)
-                            .transition(.scale.combined(with: .opacity))
+                        HStack(spacing: 4) {
+                            Image(systemName: category.symbol).font(.system(size: 9, weight: .bold))
+                            if isHovered { Text(category.title).font(.system(size: 10, weight: .semibold)).lineLimit(1) }
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7)
+                        .frame(height: 22)
+                        .background(Capsule().fill(Color(nsColor: category.tint)))
+                        .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
+                        .padding(8)
+                        .transition(.scale.combined(with: .opacity))
                     }
                 }
-                .shadow(color: .black.opacity(isHovered ? 0.18 : 0.06), radius: isHovered ? 12 : 4, y: isHovered ? 6 : 2)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
+                .overlay(alignment: .topTrailing) {
+                    if isHovered {
+                        HStack(spacing: 4) {
+                            quick("doc.on.doc", "Bild kopieren") { library.copyImage(record) }
+                            quick("folder", "Im Finder zeigen") { library.reveal(record) }
+                        }
+                        .padding(8)
+                        .transition(.scale(scale: 0.8).combined(with: .opacity))
+                    }
+                }
+                .shadow(color: .black.opacity(isHovered ? 0.2 : 0.07), radius: isHovered ? 16 : 5, y: isHovered ? 8 : 2)
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 5) {
                     if record.usedIntelligence == true {
                         Image(systemName: "sparkles")
-                            .font(.system(size: 9, weight: .bold))
+                            .font(.system(size: 9.5, weight: .bold))
                             .foregroundStyle(IntelligenceGlow.gradient)
                     }
-                    Text(record.isAnalyzed ? record.displayTitle : "Wird analysiert …")
-                        .font(.system(size: 12.5, weight: .semibold))
+                    Text(record.isAnalyzed ? record.displayTitle : "Wird sortiert …")
+                        .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
                         .foregroundStyle(record.isAnalyzed ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
-                        .contentTransition(.opacity)
                 }
                 Text(record.date.formatted(date: .abbreviated, time: .shortened))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
+            .padding(.horizontal, 2)
         }
-        .scaleEffect(isHovered ? 1.02 : 1)
-        .opacity(appeared ? 1 : 0)
-        .offset(y: appeared ? 0 : 8)
-        .animation(.smooth(duration: 0.25), value: isHovered)
+        .scaleEffect(isHovered ? 1.025 : (isSelected ? 0.985 : 1))
+        .offset(y: isHovered ? -3 : 0)
+        .opacity(appeared || isSnapshot ? 1 : 0)
+        .offset(y: appeared || isSnapshot ? 0 : 14)
+        .animation(.spring(duration: 0.35, bounce: 0.2), value: isHovered)
+        .animation(.spring(duration: 0.3, bounce: 0.3), value: isSelected)
         .animation(.smooth(duration: 0.4), value: record.isAnalyzed)
-        .onHover { isHovered = $0 }
-        .onAppear { withAnimation(.smooth(duration: 0.35)) { appeared = true } }
         .contentShape(Rectangle())
+        .onHover { isHovered = $0 }
+        .onTapGesture(count: 2) { library.open(record) }
+        .onTapGesture(perform: select)
+        .contextMenu {
+            Button("Öffnen") { library.open(record) }
+            Button("Bild kopieren") { library.copyImage(record) }
+            Button("Text kopieren") { library.copyText(record) }.disabled(record.text?.isEmpty ?? true)
+            Button("Im Finder zeigen") { library.reveal(record) }
+            Divider()
+            Button("In den Papierkorb", role: .destructive) { library.moveToTrash(record) }
+        }
+        .onAppear {
+            withAnimation(.smooth(duration: 0.45).delay(Double(min(index, 12)) * 0.035)) { appeared = true }
+        }
+    }
+
+    private func quick(_ symbol: String, _ help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .semibold))
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(.ultraThickMaterial))
+                .shadow(color: .black.opacity(0.15), radius: 3, y: 1)
+        }
+        .buttonStyle(.plain)
+        .help(help)
     }
 }
 
-/// Lädt Vorschaubilder im Hintergrund, damit das Raster flüssig scrollt.
-private struct Thumbnail: View {
+/// Lädt Vorschaubilder im Hintergrund, damit das Raster flüssig scrollt. Füllt den Rahmen und wird zugeschnitten.
+struct Thumbnail: View {
     let url: URL
     let maxPixel: Int
 
@@ -307,41 +495,44 @@ private struct Thumbnail: View {
     }()
 
     @State private var image: NSImage?
+    @Environment(\.isSnapshot) private var isSnapshot
 
     var body: some View {
-        ZStack {
-            if let image {
-                Image(nsImage: image).resizable().scaledToFill().transition(.opacity)
+        GeometryReader { geometry in
+            if let shown = image ?? (isSnapshot ? Self.load(url, maxPixel) : nil) {
+                Image(nsImage: shown)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
+                    .clipped()
+                    .transition(.opacity)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipped()
         .task(id: url) {
             let key = "\(maxPixel):\(url.path)" as NSString
-            if let cached = Self.cache.object(forKey: key) {
-                image = cached
-                return
-            }
-            let size = maxPixel
-            let loaded = await Task.detached(priority: .userInitiated) { () -> NSImage? in
-                let options: [CFString: Any] = [
-                    kCGImageSourceCreateThumbnailFromImageAlways: true,
-                    kCGImageSourceCreateThumbnailWithTransform: true,
-                    kCGImageSourceThumbnailMaxPixelSize: size,
-                ]
-                guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-                      let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-                return NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
-            }.value
+            if let cached = Self.cache.object(forKey: key) { image = cached; return }
+            let (url, size) = (url, maxPixel)
+            let loaded = await Task.detached(priority: .userInitiated) { Self.load(url, size) }.value
             if let loaded {
                 Self.cache.setObject(loaded, forKey: key)
-                withAnimation(.smooth(duration: 0.25)) { image = loaded }
+                withAnimation(.smooth(duration: 0.3)) { image = loaded }
             }
         }
     }
+
+    nonisolated static func load(_ url: URL, _ maxPixel: Int) -> NSImage? {
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixel,
+        ]
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+    }
 }
 
-/// Scan-Strahl über der Kachel, die gerade analysiert wird.
+/// Scan-Strahl über der Kachel, die gerade sortiert wird.
 private struct ScanBeam: View {
     var body: some View {
         TimelineView(.animation) { context in
@@ -372,35 +563,44 @@ private struct Inspector: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 18) {
                 HStack {
+                    if let category = record.category {
+                        Label(category.title, systemImage: category.symbol)
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 10)
+                            .frame(height: 24)
+                            .background(Capsule().fill(Color(nsColor: category.tint)))
+                    }
                     Spacer()
                     Button(action: close) {
-                        Image(systemName: "xmark.circle.fill").font(.system(size: 16)).foregroundStyle(.secondary)
+                        Image(systemName: "xmark")
+                            .font(.system(size: 10, weight: .bold))
+                            .frame(width: 24, height: 24)
+                            .background(Circle().fill(Color.primary.opacity(0.08)))
                     }
                     .buttonStyle(.plain)
                 }
-                Thumbnail(url: record.url, maxPixel: 1200)
+                Color.primary.opacity(0.04)
                     .aspectRatio(CGFloat(max(record.width, 1)) / CGFloat(max(record.height, 1)), contentMode: .fit)
+                    .overlay { Thumbnail(url: record.url, maxPixel: 1400) }
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .shadow(color: .black.opacity(0.15), radius: 10, y: 4)
+                    .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
                     .onTapGesture(count: 2) { library.open(record) }
+                    .id(record.path)
+                    .transition(.opacity.combined(with: .scale(scale: 0.97)))
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text(record.displayTitle)
-                        .font(.system(size: 18, weight: .bold))
+                        .font(.system(size: 19, weight: .bold, design: .rounded))
                         .textSelection(.enabled)
-                    if let category = record.category {
-                        Label(category.title, systemImage: category.symbol)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Color(nsColor: category.tint))
-                    }
                     Text("\(record.date.formatted(date: .long, time: .shortened)) · \(record.width) × \(record.height)")
                         .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
                     if record.usedIntelligence == true {
                         Label("Eingeordnet mit Apple Intelligence", systemImage: "sparkles")
-                            .font(.system(size: 11))
+                            .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(IntelligenceGlow.gradient)
                     }
                 }
@@ -416,14 +616,25 @@ private struct Inspector: View {
                 }
 
                 if let labels = record.labels, !labels.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 8) {
                         Text("Erkannte Inhalte").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
-                        FlowChips(labels: labels)
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 6, alignment: .leading)],
+                                  alignment: .leading, spacing: 6) {
+                            ForEach(labels, id: \.self) { label in
+                                Text(label)
+                                    .font(.system(size: 11, weight: .medium))
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 4)
+                                    .background(Capsule().fill(Color.accentColor.opacity(0.12)))
+                                    .foregroundStyle(Color.accentColor)
+                            }
+                        }
                     }
                 }
 
                 if let text = record.text, !text.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Text("Erkannter Text").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
                             Spacer()
@@ -434,51 +645,68 @@ private struct Inspector: View {
                         Text(text)
                             .font(.system(size: 12))
                             .lineSpacing(2)
+                            .lineLimit(40)
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(10)
-                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.05)))
+                            .padding(12)
+                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.05)))
                     }
                 } else if !record.isAnalyzed {
-                    Label("Wird gerade analysiert …", systemImage: "text.viewfinder")
+                    Label("Wird gerade sortiert …", systemImage: "text.viewfinder")
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(18)
+            .padding(20)
+            .animation(.smooth(duration: 0.3), value: record)
         }
-        .background(.background)
+        .background(.regularMaterial)
     }
 
     private func action(_ title: String, _ symbol: String, role: ButtonRole? = nil, perform: @escaping () -> Void) -> some View {
         Button(role: role, action: perform) {
-            VStack(spacing: 4) {
+            VStack(spacing: 5) {
                 Image(systemName: symbol).font(.system(size: 14, weight: .medium))
                 Text(title).font(.system(size: 10.5, weight: .medium))
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.06)))
+            .padding(.vertical, 9)
+            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.primary.opacity(0.06)))
             .foregroundStyle(role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(.primary))
         }
         .buttonStyle(.plain)
     }
 }
 
-private struct FlowChips: View {
-    let labels: [String]
+/// Waagrechtes Scrollen, in Standbildern ohne ScrollView.
+private struct SnapshotSafeHorizontalScroll<Content: View>: View {
+    @ViewBuilder let content: Content
+    @Environment(\.isSnapshot) private var isSnapshot
 
     var body: some View {
-        // Einfaches Umbrechen über ein Raster mit fester Spaltenbreite.
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 80), spacing: 6, alignment: .leading)], alignment: .leading, spacing: 6) {
-            ForEach(labels, id: \.self) { label in
-                Text(label)
-                    .font(.system(size: 11, weight: .medium))
-                    .lineLimit(1)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(Color.accentColor.opacity(0.12)))
-                    .foregroundStyle(Color.accentColor)
+        if isSnapshot { content } else { ScrollView(.horizontal) { content }.scrollIndicators(.never) }
+    }
+}
+
+/// Raster der Kacheln: in der App träge geladen, in Standbildern vollständig.
+private struct TileGrid<Item: View>: View {
+    let count: Int
+    @ViewBuilder let item: (Int) -> Item
+    @Environment(\.isSnapshot) private var isSnapshot
+
+    var body: some View {
+        if isSnapshot {
+            VStack(alignment: .leading, spacing: 22) {
+                ForEach(Array(stride(from: 0, to: count, by: 3)), id: \.self) { start in
+                    HStack(alignment: .top, spacing: 18) {
+                        ForEach(start..<min(start + 3, count), id: \.self) { item($0).frame(maxWidth: .infinity) }
+                        ForEach(0..<(3 - min(3, count - start)), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity) }
+                    }
+                }
+            }
+        } else {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 210, maximum: 300), spacing: 18)], spacing: 22) {
+                ForEach(0..<count, id: \.self) { item($0) }
             }
         }
     }

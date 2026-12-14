@@ -39,6 +39,8 @@ enum Snapshot {
             }),
         ]
         renderDashboard(to: folder.appendingPathComponent("13-rueckblick.png"))
+        renderLibrary(to: folder.appendingPathComponent("14-bildschirmfotos.png"), scheme: .light)
+        renderLibrary(to: folder.appendingPathComponent("15-bildschirmfotos-dunkel.png"), scheme: .dark)
         for (name, scheme, configure) in variants {
             let model = PanelModel()
             model.isShown = true
@@ -110,6 +112,68 @@ enum Snapshot {
         try? png.write(to: url)
     }
 
+    /// Bildschirmfoto-Manager mit erfundenen Beispielbildern.
+    private static func renderLibrary(to url: URL, scheme: ColorScheme) {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("schnipsel-library-demo")
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let samples: [(ScreenshotCategory, String, NSColor, [String], Double)] = [
+            (.receipt, "Rechnung Studio Nord", .white, ["Rechnung Nr. 4711", "Betrag: 1.240,00 €"], 0.2),
+            (.code, "Swift-Fehler im Build", NSColor(white: 0.12, alpha: 1), ["func greet() -> String {", "  return \"Hallo\"", "}"], 0.4),
+            (.chat, "Treffen am Donnerstag", NSColor(calibratedRed: 0.93, green: 0.96, blue: 0.93, alpha: 1), ["Passt dir Donnerstag?", "Ja, 14 Uhr!"], 1.3),
+            (.web, "Apple Design Richtlinien", NSColor(calibratedRed: 0.96, green: 0.97, blue: 1, alpha: 1), ["Human Interface Guidelines", "Designing for macOS"], 1.6),
+            (.error, "Verbindung fehlgeschlagen", NSColor(calibratedRed: 1, green: 0.97, blue: 0.9, alpha: 1), ["Fehler 503", "Server nicht erreichbar"], 2.4),
+            (.mail, "Angebot für Projekt", .white, ["Von: Anna", "Betreff: Angebot"], 3.1),
+            (.design, "Farbpalette Entwurf", NSColor(calibratedRed: 0.98, green: 0.92, blue: 0.95, alpha: 1), ["Primär", "Sekundär"], 26),
+            (.receipt, "Kassenbon Bäckerei", .white, ["Bäckerei Krume", "Summe 7,40 €"], 30),
+        ]
+        var records: [ScreenshotRecord] = []
+        for (index, sample) in samples.enumerated() {
+            let file = directory.appendingPathComponent("demo-\(index).png")
+            try? mockScreen(background: sample.2, lines: sample.3).write(to: file)
+            var record = ScreenshotRecord(path: file.path, date: Date().addingTimeInterval(-sample.4 * 86_400), modified: Date(),
+                                          width: 1600, height: 1000)
+            record.category = sample.0
+            record.title = sample.1
+            record.text = sample.3.joined(separator: "\n")
+            record.labels = ["Dokument", "Text", "Bildschirmfoto"]
+            record.usedIntelligence = true
+            records.append(record)
+        }
+        let library = ScreenshotLibrary(directory: directory)
+        let view = LibraryContent(library: library, records: records, filter: .constant(.all), query: "", selection: .constant(records[1].path))
+            .frame(width: 900, height: 1080)
+            .environment(\.colorScheme, scheme)
+            .environment(\.isSnapshot, true)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 1.5
+        guard let image = renderer.cgImage,
+              let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { return }
+        try? png.write(to: url)
+    }
+
+    /// Ein schlichtes „Bildschirmfoto“ mit Hintergrund und ein paar Zeilen Text.
+    private static func mockScreen(background: NSColor, lines: [String]) -> Data {
+        let size = NSSize(width: 1600, height: 1000)
+        let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1600, pixelsHigh: 1000, bitsPerSample: 8,
+                                      samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                      bytesPerRow: 0, bitsPerPixel: 0)!
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        background.setFill()
+        NSRect(origin: .zero, size: size).fill()
+        let dark = background.brightnessComponentSafe < 0.5
+        NSColor(white: dark ? 0.2 : 0.9, alpha: 1).setFill()
+        NSRect(x: 0, y: 920, width: 1600, height: 80).fill()
+        for (index, line) in lines.enumerated() {
+            NSAttributedString(string: line, attributes: [
+                .font: NSFont.systemFont(ofSize: index == 0 ? 84 : 56, weight: index == 0 ? .bold : .regular),
+                .foregroundColor: dark ? NSColor(white: 0.92, alpha: 1) : NSColor(white: 0.12, alpha: 1),
+            ]).draw(at: NSPoint(x: 90, y: 720 - CGFloat(index) * 130))
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        return bitmap.representation(using: .png, properties: [:])!
+    }
+
     /// Ein Kassenbon als Beispielbild, damit Vorschau und Texterkennung etwas zu zeigen haben.
     static func receiptImage() -> Data {
         let size = NSSize(width: 900, height: 360)
@@ -150,5 +214,11 @@ private struct Backdrop: View {
             Circle().fill(Color.orange.opacity(0.45)).frame(width: 320).blur(radius: 70).offset(x: -220, y: 60)
             Circle().fill(Color.teal.opacity(0.4)).frame(width: 340).blur(radius: 80).offset(x: 240, y: 260)
         }
+    }
+}
+
+private extension NSColor {
+    var brightnessComponentSafe: CGFloat {
+        (usingColorSpace(.deviceRGB) ?? self).brightnessComponent
     }
 }
